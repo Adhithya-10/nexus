@@ -1,0 +1,8 @@
+node_modules
+.next
+.turbo
+next-env.d.ts
+*.tsbuildinfo
+
+# OriginKit Builder: the app's own (where this site is published, its History, its password's key)
+.originkit/

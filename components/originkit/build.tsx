@@ -1,0 +1,41 @@
+// BUILD flagship: a miniature series-loop circuit workspace with live ERC and BOM, then the Build roadmap.
+// Server component; the workspace itself is the client island.
+
+import FlagshipHead from "@/components/originkit/ui/shared/flagship-head";
+import { Capabilities, type Stage } from "@/components/originkit/ui/shared/status";
+import Workspace from "@/components/originkit/ui/build/workspace";
+
+const ROADMAP: { name: string; stage: Stage }[] = [
+  { name: "Series-loop workspace", stage: "preview" },
+  { name: "Electrical rule checking", stage: "preview" },
+  { name: "Bill of materials", stage: "preview" },
+  { name: "Schematic editor", stage: "development" },
+  { name: "Drag-and-drop breadboard", stage: "development" },
+  { name: "Code editor · Arduino, ESP32, Pico", stage: "planned" },
+  { name: "PCB design", stage: "planned" },
+  { name: "Save, import & export", stage: "planned" },
+];
+
+export default function Build() {
+  return (
+    <section id="build" className="section overflow-x-clip" style={{ background: "var(--surface)" }}>
+      <div className="container flex flex-col gap-[var(--space-8)]">
+        <FlagshipHead
+          index="02"
+          word="Build"
+          title="A circuit workspace that checks your work."
+          lead="Place parts, close the loop and watch the electrical rules, currents and bill of materials update as you design."
+        />
+        <div data-reveal className="min-w-0">
+          <Workspace />
+        </div>
+        <div
+          data-reveal
+          className="min-w-0 sm:[&_ul]:grid sm:[&_ul]:grid-cols-2 sm:[&_ul]:gap-x-[var(--space-6)] lg:[&_ul]:grid-cols-4"
+        >
+          <Capabilities label="Build roadmap" items={ROADMAP} />
+        </div>
+      </div>
+    </section>
+  );
+}

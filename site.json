@@ -1,0 +1,222 @@
+{
+  "version": 2,
+  "name": "NEXUS",
+  "theme": {
+    "preset": "paper",
+    "fontSans": "Geist",
+    "fontDisplay": "Geist",
+    "colors": {
+      "background": "#fafaf9",
+      "foreground": "#18181b",
+      "muted": "#71717a",
+      "border": "#e4e4e7",
+      "accent": "#18181b",
+      "accentForeground": "#fafaf9",
+      "surface": "#f1f1ef",
+      "secondary": "#52525b"
+    },
+    "radius": 8
+  },
+  "brief": "NEXUS — Electronics Beyond Textbooks.\n\nNEXUS is a comprehensive electronics engineering workspace for absolute beginners, engineering students, electronics enthusiasts, advanced developers and professional engineers. The primary product experiences are LEARN. BUILD. SIMULATE.\n\nLEARN: a comprehensive interactive electronics learning experience covering beginner, intermediate, advanced and professional-level concepts. Future: interactive component library, detailed specifications and pinouts, interactive 3D electronics visualizations, guided experiments, structured learning paths, analog and digital electronics, embedded systems, signal processing, communication systems, RF and microwave engineering, VLSI concepts, engineering mathematics.\n\nBUILD: a scalable foundation for a professional electronics design workspace. Future: drag-and-drop breadboard editor, schematic editor, component library, wire connections, integrated source code editor, Arduino / ESP32 / Raspberry Pi Pico development, electrical rule checking, bill of materials, PCB design, project saving, importing and exporting.\n\nSIMULATE: a scalable foundation for a genuine engineering simulation environment. Future: DC and AC circuit simulation, analog and digital simulation, embedded system simulation, transient and frequency-response analysis, oscilloscopes and virtual instruments, DSP, modulation and communication systems, FFT and spectrum analysis, transmission lines and RF tools, advanced numerical solvers and component models. All simulations must eventually be based on accurate mathematical models or validated simulation engines; never fake animations in place of real engineering calculations.\n\nShared services (preserved): Component Explorer, Engineering Toolkit, Signal Visualizer, Project Hub, Virtual Circuit Lab, NEXUS AI — integrated with the three workspaces.\n\nHomepage: navigation Learn | Build | Simulate | Projects | Toolkit with a prominent Enter Workspace button. Hero headline: Explore. Build. Innovate. Supporting text: Learn electronics, build real circuits and simulate engineering systems — from your first LED to advanced professional designs. Primary CTA: Enter the Lab. Secondary CTA: Explore Components. The cinematic NX-01 processor (scroll-driven layer separation, manual assembled/exploded controls, layer labels). Three flagship sections: LEARN (interactive component visualization and educational diagrams), BUILD (a miniature interactive circuit design workspace), SIMULATE (live oscilloscope traces, circuit measurements and engineering analysis). A progression from Beginner to Intermediate to Advanced to Professional. The six-module bento as a showcase of instruments. Engineering Toolkit with working Ohm's law, voltage divider and LED series resistor calculators. Closing section: \"Your next breakthrough starts here.\" / \"Explore the science. Understand the signals. Build something extraordinary.\" with Enter the Lab and Explore Components, flowing into the footer.\n\nCapabilities are labelled honestly: available, preview, in development or planned. No paid services, authentication or databases yet.\n\nDesign direction: premium, cinematic, futuristic semiconductor aesthetic inspired by Apple's precision and electronics research labs. Deep black and midnight-blue backgrounds, electric cyan and subtle indigo accents with restrained metallic gold highlights, premium modern typography, interactive 3D microchips, animated PCB traces and electrical signals, subtle grids and particles, smooth scroll-based animations, refined micro-interactions, controlled glassmorphism, generous whitespace. Avoid generic SaaS templates, excessive gradients and neon, repetitive cards, fake statistics, stock photography and unnecessary text. It must feel like a premium professional engineering product, not a college project.",
+  "tagline": "Learn. Build. Simulate.",
+  "settings": {
+    "title": "NEXUS | Learn, Build and Simulate Electronics",
+    "description": "NEXUS is an electronics engineering workspace for beginners to professionals: learn components, build circuits and simulate real engineering systems.",
+    "language": "en"
+  },
+  "pages": [
+    {
+      "id": "home",
+      "path": "/",
+      "title": "Home",
+      "sections": [
+        {
+          "id": "97f2892a-a7f0-47df-bc0e-cfe2888dc71e",
+          "slug": "nav",
+          "props": {},
+          "themeMatched": true,
+          "name": "Floating navigation with NEXUS wordmark"
+        },
+        {
+          "id": "be322821-1d2d-477b-a6b9-0dfbd40c6f42",
+          "slug": "hero",
+          "props": {},
+          "themeMatched": true,
+          "name": "Hero with interactive NX-01 processor"
+        },
+        {
+          "id": "663ab299-0133-470a-8b2b-00b2e9c406ed",
+          "slug": "learn",
+          "props": {},
+          "themeMatched": true
+        },
+        {
+          "id": "bf4a12e3-46f5-4538-a539-6acdb9c3c22e",
+          "slug": "build",
+          "props": {},
+          "themeMatched": true
+        },
+        {
+          "id": "41319a2b-c777-4240-97f6-340e044119c4",
+          "slug": "simulate",
+          "props": {},
+          "themeMatched": true
+        },
+        {
+          "id": "7e69faf9-6683-4dce-b541-0b7760865686",
+          "slug": "path",
+          "props": {},
+          "themeMatched": true
+        },
+        {
+          "id": "d1d0f5e0-2852-409f-8d1c-c7b4fa450dbb",
+          "slug": "modules",
+          "props": {},
+          "themeMatched": true,
+          "name": "Six core modules bento"
+        },
+        {
+          "id": "6d526b99-f697-465a-94ef-88b52a560f5a",
+          "slug": "component",
+          "props": {},
+          "themeMatched": true,
+          "name": "Featured component: ESP32 pinout"
+        },
+        {
+          "id": "fad2a017-54a0-4ad5-8122-44e98e2485a9",
+          "slug": "toolkit",
+          "props": {},
+          "themeMatched": true,
+          "name": "Engineering Toolkit with a working Ohm's law calculator"
+        },
+        {
+          "id": "442bbf22-24be-492a-9d22-6386be75cb33",
+          "slug": "ai",
+          "props": {},
+          "themeMatched": true,
+          "name": "NEXUS AI troubleshooting preview"
+        },
+        {
+          "id": "3b58fc59-7da4-46bd-945b-6a97c443c811",
+          "slug": "projects",
+          "props": {},
+          "themeMatched": true,
+          "name": "Project showcase"
+        },
+        {
+          "id": "193cc8e8-853e-4bc2-9678-45c6659d65dd",
+          "slug": "cta",
+          "props": {},
+          "themeMatched": true,
+          "name": "Closing call to enter the lab"
+        },
+        {
+          "id": "fa50ce9e-f7f7-48e2-aff9-6ebfc5494a0f",
+          "slug": "footer",
+          "props": {},
+          "themeMatched": true,
+          "name": "Footer"
+        }
+      ],
+      "description": "Learn electronics, build circuits with live rule checks and simulate RC filters on a real scope, from your first LED to professional designs."
+    },
+    {
+      "id": "39c0b7b1-69d7-49cb-a695-fdabfe74be33",
+      "path": "/workspace",
+      "title": "Workspace",
+      "sections": [
+        {
+          "id": "6c346c70-f905-4de5-acd4-40d804dd1cda",
+          "slug": "app-workspace",
+          "props": {},
+          "themeMatched": true
+        }
+      ],
+      "description": "Your NEXUS workspace: continue lessons, open instruments and calculators, and see what each mode offers today, with progress saved in your browser."
+    },
+    {
+      "id": "84a11a1d-f380-48a6-9ff4-88e1febba22d",
+      "path": "/learn",
+      "title": "Learn",
+      "sections": [
+        {
+          "id": "065506c1-c5fa-4fb1-8a12-71dc641e9d3e",
+          "slug": "app-learn",
+          "props": {},
+          "themeMatched": true
+        }
+      ],
+      "description": "Ten interactive electronics lessons from voltage to MOSFETs and logic gates, with live models, worked examples and knowledge checks."
+    },
+    {
+      "id": "c74fe0c6-8ea5-4810-974c-366045829c74",
+      "path": "/build",
+      "title": "Build",
+      "sections": [
+        {
+          "id": "ddf99ae8-3494-4e16-90be-72f62e69f058",
+          "slug": "app-build",
+          "props": {},
+          "themeMatched": true
+        }
+      ],
+      "description": "The NEXUS Build foundation: a series-loop design preview and a netlist model with live electrical rule checks, BOM and project export."
+    },
+    {
+      "id": "006fb5c8-1bb3-4196-bce5-b305cab2ef46",
+      "path": "/simulate",
+      "title": "Simulate",
+      "sections": [
+        {
+          "id": "9c61aa82-c242-4b3a-b14c-1eee61d81ca8",
+          "slug": "app-simulate",
+          "props": {},
+          "themeMatched": true
+        }
+      ],
+      "description": "A two-channel function generator and oscilloscope, a DSP lab with FFT and FIR filters, and a modulation lab from AM to QPSK."
+    },
+    {
+      "id": "ad3d6dbe-8058-42ad-886f-90ca4afe954a",
+      "path": "/components",
+      "title": "Components",
+      "sections": [
+        {
+          "id": "fb04dec8-cd53-46cf-9190-af4963dc26b8",
+          "slug": "app-components",
+          "props": {},
+          "themeMatched": true
+        }
+      ],
+      "description": "21 electronic parts with symbols, interactive pinouts for exact variants, and typical, recommended and absolute maximum ratings kept apart."
+    },
+    {
+      "id": "816b6686-e5f0-4dd1-92cb-99d397385761",
+      "path": "/toolkit",
+      "title": "Toolkit",
+      "sections": [
+        {
+          "id": "d430a756-1c5f-4533-9809-377e96534462",
+          "slug": "app-toolkit",
+          "props": {},
+          "themeMatched": true
+        }
+      ],
+      "description": "27 engineering calculators for circuits, AC and communications, each with unit-aware inputs, step-by-step working, diagrams and assumptions."
+    },
+    {
+      "id": "06549f95-d2c5-4368-a663-eff6f9203c62",
+      "path": "/projects",
+      "title": "Projects",
+      "sections": [
+        {
+          "id": "0abd9576-6521-4f3a-b227-f500de5a3111",
+          "slug": "app-projects",
+          "props": {},
+          "themeMatched": true
+        }
+      ],
+      "description": "Reference ESP32 and Arduino builds with wiring diagrams, every part linked to its pinout, ratings, lessons and calculators."
+    }
+  ]
+}
