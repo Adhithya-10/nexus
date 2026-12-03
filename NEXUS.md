@@ -2,9 +2,23 @@
 
 NEXUS is an electronics engineering workspace built around **Learn · Build · Simulate**. This file records the architecture, what is complete, how it was verified, and what remains. Last updated: Development Cycle 2 (Phases 5–7, verified 2026-12-04).
 
-## Resume point
+## Resume point — Cycle 3 (Phases 8–10)
 
-Phases 5–7 are implemented and verified (commits 81c6860 → 6e9a9db). Next cycle starts from a clean tree; transistor models, AC and transient analysis, and Phase 8 have not been started.
+Baseline: 6425b2e, 192/192 tests, tsc clean, `next build` OK. Work is split into milestones that own disjoint files, so each can be checked and committed alone. Resume at the first unticked item; uncommitted files belong to the milestone that owns them.
+
+**Wave 1: engines and foundations (parallel)**
+- [ ] P0 Editor pre-flight: no empty-circuit flash; schematic parts keyboard/screen-reader reachable. Owns `ui/build/editor/{schematic-view,breadboard-view,editor}.tsx`, `use-editor.ts`
+- [ ] 8.M1 Transistors (NPN/PNP Ebers–Moll, NMOS/PMOS square-law) in DC. Owns `sim/dc.ts`, `sim/devices.ts`, `sim/spice.ts`, `circuit/parts.ts`, `circuit/templates.ts`, `ui/build/editor/{symbols.ts,bb-art.tsx}`
+- [ ] 8.M2 AC analysis (complex MNA, sweeps, Bode). Owns `sim/complex.ts`, `sim/ac.ts`, `circuit/templates-ac.ts`
+- [ ] 8.M3 Transient (companion models, BE/trapezoidal). Owns `sim/transient.ts`, `circuit/templates-tran.ts`
+- [ ] 8.M5 Digital logic engine + lab UI. Owns `lib/nexus/digital/*`, `ui/simulate/digital/*`
+- [ ] 9 Embedded workspace (editor, boards, AVR runtime evaluation, examples). Owns `lib/nexus/embedded/*`, `ui/embedded/*`, `app-embedded.tsx`
+- [ ] 10.M1–M3 Project format v3, library, snapshots. Owns `circuit/project.ts`, `lib/nexus/projects/*`, `ui/projects-app/*`, `app-projects.tsx`
+
+**Wave 2: integration**
+- [ ] 8.M4 + 8 UX: Simulate analysis modes (DC, AC/Bode, transient + circuit-driven oscilloscope, digital), CSV export
+- [ ] 10.M4–M5 Templates gallery, firmware/waveform/config export, engineering report
+- [ ] Final: full regression, `next build`, browser checks (desktop, 390 px, reduced motion), NEXUS.md, commit
 
 ## Stack and constraints
 
