@@ -1,17 +1,10 @@
 # NEXUS — engineering notes
 
-NEXUS is an electronics engineering workspace built around **Learn · Build · Simulate**. This file records the architecture, what is complete, how it was verified, and what remains. Last updated: Development Cycle 1 (Phases 2–4).
+NEXUS is an electronics engineering workspace built around **Learn · Build · Simulate**. This file records the architecture, what is complete, how it was verified, and what remains. Last updated: Development Cycle 2 (Phases 5–7, verified 2026-12-04).
 
-## Resume point (Phases 5–7 verification)
+## Resume point
 
-Implementation is committed (81c6860, 12bcff7, 60d76b9). Verification checklist; tick as done, resume at the first unticked item:
-
-- [x] 1. Regression suite + tsc (192/192, 0 errors)
-- [x] 2. Solver accuracy, diode/LED Newton, floating node, unsupported parts (scripted)
-- [x] 3. Browser E2E: 10 V + 1 kΩ + 1 kΩ divider → 5 V, view switch, edit R, save/reload
-- [x] 4. Desktop + 390 px layout pass on /build, fixes (toolbar overlap, exclusive phone panels)
-- [ ] 5. `next build`
-- [ ] 6. NEXUS.md final update, commit
+Phases 5–7 are implemented and verified (commits 81c6860 → 6e9a9db). Next cycle starts from a clean tree; transistor models, AC and transient analysis, and Phase 8 have not been started.
 
 ## Stack and constraints
 
@@ -53,7 +46,19 @@ lib/nexus/                 pure TypeScript: no React, no DOM, SI units throughou
   learn/                   lesson models (semiconductors, logic, Kirchhoff), worked examples, quizzes, progress maths
   toolkit/                 the calculator framework: 27 definitions with inputs, validation, outputs and step-by-step working
   signal/                  waveforms, measurements, FFT and windows, DSP (sampling, quantization, MA, FIR), modulation
-  build/netlist.ts         ERC, BOM, project import/export, reference circuits
+  build/netlist.ts         ERC, BOM, project import/export, reference circuits (Cycle 1 preview)
+  circuit/                 the canonical circuit document (Phase 5):
+    model.ts parts.ts      CircuitDoc v2: parts with per-view placement (sch, bb), links between pins/holes; part catalogue
+    board.ts nets.ts       830-point breadboard topology; one net builder over both views' links (union-find)
+    edit.ts history.ts     pure edit commands (place, move, rotate, wire, delete…) and snapshot undo/redo
+    erc.ts                 electrical rule check over the derived netlist
+    project.ts templates.ts  ProjectV2 files (validate, v1 migration), local library + autosave, BOM CSV; six examples
+  sim/                     DC engine (Phase 6):
+    linalg.ts              dense LU with partial pivoting and singularity detection
+    dc.ts                  MNA DC operating point; Newton–Raphson with junction limiting for diodes/LEDs;
+                           diagnostics (no ground, floating islands, voltage loops, current-source cut-sets,
+                           unsupported parts); result key for strict invalidation
+    spice.ts               SPICE netlist export and validator
   __tests__/               Node built-in test runner
 components/originkit/ui/
   shell/                   AppShell (top bar, mode switch, breadcrumbs, ⌘K search, settings, collapsible sidebar,
@@ -61,6 +66,8 @@ components/originkit/ui/
   instruments/             Oscilloscope, FunctionGenerator, SpectrumView, TraceStack, Constellation, and the labs
   parts/                   schematic symbols (with pin coordinates for the future schematic editor), pinout views
   learn-app/               lesson view and the ten interactive labs
+  build/editor/            Build workspace (Phase 7): breadboard view, schematic view, netlist and results panels,
+                           palette, inspector, multimeter, dialogs, toolbar; use-editor.ts holds the one document
   toolkit-app/             instrument panel and calculator diagrams
 ```
 
@@ -109,10 +116,25 @@ components/originkit/ui/
 - A netlist inspector runs live ERC (structure, duplicate nets, supply shorts, mixed supplies, LED without a resistor, floating passives) and a BOM on three reference circuits.
 - Versioned project JSON can be copied or downloaded.
 
+## Completed (Cycle 2: Phases 5–7)
+
+**Phase 5: one circuit model.** Breadboard, schematic, netlist and results all read one `CircuitDoc`. Each view keeps its own placement; connectivity is derived from both views' links into one netlist, so a wire drawn in either view is the same electrical connection. Moving a part in the schematic never changes nets; moving it on the breadboard re-seats its leads. Crossing schematic wires are not joined; a tap makes a junction.
+
+**Phase 6: DC simulation.** Modified nodal analysis for R, pot, V/I sources, switch, C (open at DC) and L (short at DC). Diodes and LEDs use a Shockley model fitted to the documented datasheet point and solved by Newton–Raphson with junction limiting; LED V_F is not forced to the fitted value. Non-convergence, singular matrices, missing ground, floating islands, contradictory voltage loops and current sources into open circuits are reported as diagnostics with no values shown. Parts without a model (2N3904, 2N7000, 555, 74HC00, Uno, ESP32) are labelled DESIGN-ONLY and block simulation explicitly. Any change to wiring or values invalidates the previous result. The results view shows power balance and the KCL residual.
+
+**Phase 7: Build workspace.**
+- Breadboard editor: 830 holes, click or drag to place, snap-to-hole seating, jumper wires in six colours, hover to see a net.
+- Schematic editor: symbols, rotate and flip, wires with junctions, net labels, unrouted breadboard links drawn dashed.
+- Netlist tab, Results tab, live ERC bar, voltage and current overlays, Beginner and Pro modes.
+- Virtual multimeter: DC volts and amps, probe by net or by clicking the canvas, optional 10 MΩ meter loading (re-solves the changed circuit).
+- Projects: save to a local library, Open…, autosave with recovery, import and export (`.nexus.json`), BOM CSV, SPICE `.cir`, schematic SVG and PNG, six example circuits.
+- Undo and redo with snapshots (⌘Z / ⇧⌘Z).
+- Phone and tablet: parts drawer, properties sheet, a More menu for tools, floating zoom controls.
+
 ## Verification
 
 - `node_modules/.bin/tsc --noEmit -p .`: **0 errors**.
-- `node --test 'lib/nexus/__tests__/*.test.ts'`: **138 tests, 138 pass, 0 fail**. Use the glob form; Node 24 won't take the folder form.
+- `node --test 'lib/nexus/__tests__/*.test.ts'`: **192 tests, 192 pass, 0 fail** (138 from Cycle 1 plus 54 for the circuit model, DC solver and project files). Use the glob form; Node 24 won't take the folder form.
 
   | Area | Tests | What they cover |
   |---|---|---|
@@ -121,10 +143,20 @@ components/originkit/ui/
   | Learn | 24 | Quiz integrity, logic truth tables, BJT/MOSFET regions, Kirchhoff hand solution |
   | Signal | 29 | Waveform amplitude and frequency, RMS, duty, phase, aliasing, SQNR, FFT bin and amplitude scaling, Parseval, MA/FIR responses, AM sidebands, FM Carson, PSK mapping |
   | Build and shared | 9 | ERC, BOM, project I/O, storage fallback, units parsing, search |
+  | DC solver | 25 | Series, parallel, divider, current divider, superposition, Wheatstone, switch, pot, C/L at DC; LED fit through its datasheet point, LED and 1N4148/1N4007 against a bisection reference, reverse bias, convergence failure reported; no ground, floating island, open current source, voltage loops, unsupported parts, invalid parameters, singular matrix, power warning; result invalidation key |
+  | Circuit editor | 17 | Breadboard topology, seating, bypassed parts, rotation and moves per view, delete, wires, junctions vs crossings, breadboard ↔ schematic net equality for every example, undo/redo |
+  | Project files | 9 | Export/import round trip, invalid files, v1 → v2 migration, library save, autosave recovery, BOM CSV, SPICE export and validator |
 
-- `next build`: **succeeds**. 39 static pages: 8 site pages, 21 component pages and 10 lesson pages.
+- `next build` (Cycle 2): **succeeds**. 39 static pages: 8 site pages, 21 component pages and 10 lesson pages.
   - Warnings come only from builder-managed files (`originkit-seo.ts` file tracing).
-- Browser checks at 1280 px and 390 px:
+- Browser end-to-end on `/build` (Cycle 2):
+  - A 10 V supply with 1 kΩ + 1 kΩ gives **5.000 V** unloaded (5.000 mA).
+  - Switching to the schematic shows the same parts, values and 5.000 V.
+  - Changing R2 to 2 kΩ in the schematic gives **6.6667 V** (10 × 2/3); power balance is about 1e-17 W.
+  - Save, then reload: the circuit comes back intact (10 V, 1 kΩ, 2 kΩ, 9 links), marked Saved; the library copy matches.
+  - At 390 px the toolbar, parts drawer, properties sheet and status bar were exercised with no console errors.
+  - Fixed during verification: a save followed by an immediate reload restored an older "unsaved" autosave; undo, redo and shortcuts buttons overlapped the view tabs on phones; the phone parts drawer and properties sheet could stack, and Escape cleared the selection instead of closing them.
+- Browser checks at 1280 px and 390 px (Cycle 1):
   - Homepage nav and Enter Workspace → `/workspace`.
   - ⌘K search → `/simulate?lab=comms&demo=qpsk`.
   - Netlist ERC flags the supply short.
@@ -134,8 +166,14 @@ components/originkit/ui/
 
 ## Known limitations
 
-- **No circuit simulation engine.** The oscilloscope shows generated signals only, and the homepage RC analyser is a closed-form model. MNA/SPICE is in development.
-- **Build:** no breadboard or schematic editor, no saving of user projects, no PCB. The series-loop preview models LEDs as fixed voltage drops.
+- **DC only.** No AC sweep or transient analysis; capacitors and inductors are treated at DC steady state. The oscilloscope still shows generated signals, and the homepage RC analyser is a closed-form model.
+- **Design-only parts.** 2N3904, 2N7000, 555, 74HC00, Arduino Uno and ESP32 can be placed and wired but have no simulation model.
+- **Diode and LED models** are Shockley fits through one datasheet point (no series resistance, breakdown or temperature); they are validated against a numerical reference, not against SPICE output.
+- **Schematic routing:** connections made on the breadboard appear in the schematic as dashed unrouted links; there is no auto-router.
+- **Schematic accessibility:** breadboard parts are exposed to screen readers as buttons; schematic parts are not yet individually focusable.
+- **Load flash:** on a slow first load the editor briefly shows an empty "Untitled circuit" before the saved project is restored.
+- **No PCB, MCU code editor or emulation**, and projects live only in this browser (no accounts or cloud).
+- The Cycle 1 series-loop preview on the homepage still models LEDs as fixed voltage drops.
 - **Component data** was written from datasheet knowledge without fetching each datasheet in this cycle. Every part has `verify` items to check before relying on edge values. DHT11, HC-SR04 and SG90 have no published absolute maximum ratings, and the pages say so.
 - **Lesson facts written from memory**, not yet checked against sources: the 1N4007 rating, 74HCT V_IH, the 2N7000 V_GS(th) range, the 2N3904 hFE range, and LED V_f ranges (labelled typical).
 - **Narrow lab column:** with both side panels open at 1280–1440 px, lesson lab figures render small (about 9 px text). Collapsing the properties panel (`]`) fixes it.
@@ -147,10 +185,7 @@ components/originkit/ui/
 
 ## Outstanding work and readiness
 
-- **Phase 5 (Build editors).** Ready to start: netlist model, terminal ids, symbol pin coordinates, ERC/BOM and project I/O exist.
-  - Next: a schematic canvas over `Circuit`, wire routing, a breadboard view, and local project saving with the versioned project schema.
-- **Phase 6 (circuit simulation).** `solveLinear` and the instrument APIs (`SignalSource`, `SampledSignal` with `origin: "circuit-simulation"`) are the integration points.
-  - Next: MNA for DC operating point, then transient (companion models) and AC sweep, validated against analytical cases and SPICE.
-- **Phase 7 (embedded / advanced).** `Project.sources`/`target` and board terminal data (GPIO functions, strapping pins) are in place.
-  - MCU emulation and code editing are not started.
+- **Next (not started, by instruction):** transistor DC models (2N3904 Ebers–Moll, 2N7000 square-law), then transient analysis (companion models), then AC small-signal sweep, each validated against analytic cases and SPICE.
+- **Build polish:** schematic auto-routing of breadboard links, keyboard-focusable schematic parts, a loading state instead of the empty-circuit flash.
+- **Phase 8 and embedded:** `Project.sources`/`target` and board terminal data are in place; MCU code editing and emulation are not started.
 - **Data:** verify the flagged component fields against manufacturer datasheets; add parts for the Project Hub's other hardware (flame sensor, LCD, buzzer).
