@@ -135,10 +135,10 @@ export default function Toolbar({ ed, file }: { ed: EditorState; file: FileActio
       <Menu label="File" trigger={<><IFile /><span className="hidden sm:inline">File</span></>} items={fileItems} />
       <NameField ed={ed} />
       {sep}
-      <TB label="Undo" kbd="⌘Z" onClick={ed.undo} disabled={!ed.canUndo} className="hidden sm:inline-flex">
+      <TB label="Undo" kbd="⌘Z" onClick={ed.undo} disabled={!ed.canUndo} className="max-sm:hidden">
         <IUndo />
       </TB>
-      <TB label="Redo" kbd="⇧⌘Z" onClick={ed.redo} disabled={!ed.canRedo} className="hidden sm:inline-flex">
+      <TB label="Redo" kbd="⇧⌘Z" onClick={ed.redo} disabled={!ed.canRedo} className="max-sm:hidden">
         <IRedo />
       </TB>
       <div className="hidden items-center gap-1 @min-[720px]:flex">
@@ -199,7 +199,7 @@ export default function Toolbar({ ed, file }: { ed: EditorState; file: FileActio
           ]}
         />
       </div>
-      <TB label="Keyboard shortcuts" kbd="?" onClick={file.shortcuts} className="hidden @min-[1220px]:inline-flex">
+      <TB label="Keyboard shortcuts" kbd="?" onClick={file.shortcuts} className="@max-[1220px]:hidden">
         <IKeyboard />
       </TB>
       <label className="hidden cursor-pointer items-center gap-1.5 px-1 font-[family-name:var(--font-mono)] text-[10.5px] uppercase tracking-[0.1em] text-[var(--muted)] sm:flex" title="Re-run the DC analysis after every change">

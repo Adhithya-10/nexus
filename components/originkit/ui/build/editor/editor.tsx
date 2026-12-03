@@ -134,6 +134,18 @@ export default function BuildEditor() {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [propsOpen, setPropsOpen] = useState(false);
+  // Phone/tablet panels: Escape closes the open one first (capture phase, so it doesn't also clear the selection).
+  useEffect(() => {
+    if (!paletteOpen && !propsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setPaletteOpen(false);
+      setPropsOpen(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [paletteOpen, propsOpen]);
   const [blank, setBlank] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -445,7 +457,17 @@ export default function BuildEditor() {
             </div>
           )}
         </div>
-        <StatusBar ed={ed} onPalette={() => setPaletteOpen(true)} onProps={() => setPropsOpen(true)} />
+        <StatusBar
+          ed={ed}
+          onPalette={() => {
+            setPropsOpen(false);
+            setPaletteOpen(true);
+          }}
+          onProps={() => {
+            setPaletteOpen(false);
+            setPropsOpen(true);
+          }}
+        />
 
         <input
           ref={fileInput}

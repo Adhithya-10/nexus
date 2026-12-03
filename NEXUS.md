@@ -9,7 +9,7 @@ Implementation is committed (81c6860, 12bcff7, 60d76b9). Verification checklist;
 - [x] 1. Regression suite + tsc (192/192, 0 errors)
 - [x] 2. Solver accuracy, diode/LED Newton, floating node, unsupported parts (scripted)
 - [x] 3. Browser E2E: 10 V + 1 kΩ + 1 kΩ divider → 5 V, view switch, edit R, save/reload
-- [ ] 4. Desktop + 390 px layout pass on /build, fixes
+- [x] 4. Desktop + 390 px layout pass on /build, fixes (toolbar overlap, exclusive phone panels)
 - [ ] 5. `next build`
 - [ ] 6. NEXUS.md final update, commit
 
