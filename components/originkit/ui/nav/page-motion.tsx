@@ -37,7 +37,12 @@ export default function PageMotion() {
 
     const links = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-navlink]"));
     const sections = links
-      .map((a) => document.querySelector<HTMLElement>(a.getAttribute("href") || ""))
+      .map((a) => {
+        // Nav links point at app routes (/learn) as well as in-page anchors (#build);
+        // only same-page anchors take part in the scroll spy.
+        const href = a.getAttribute("href") || "";
+        return /^#[A-Za-z][\w-]*$/.test(href) ? document.getElementById(href.slice(1)) : null;
+      })
       .filter(Boolean) as HTMLElement[];
     if (sections.length) {
       const spy = new IntersectionObserver(
