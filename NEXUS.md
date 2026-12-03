@@ -2,6 +2,17 @@
 
 NEXUS is an electronics engineering workspace built around **Learn · Build · Simulate**. This file records the architecture, what is complete, how it was verified, and what remains. Last updated: Development Cycle 1 (Phases 2–4).
 
+## Resume point (Phases 5–7 verification)
+
+Implementation is committed (81c6860, 12bcff7, 60d76b9). Verification checklist; tick as done, resume at the first unticked item:
+
+- [x] 1. Regression suite + tsc (192/192, 0 errors)
+- [x] 2. Solver accuracy, diode/LED Newton, floating node, unsupported parts (scripted)
+- [x] 3. Browser E2E: 10 V + 1 kΩ + 1 kΩ divider → 5 V, view switch, edit R, save/reload
+- [ ] 4. Desktop + 390 px layout pass on /build, fixes
+- [ ] 5. `next build`
+- [ ] 6. NEXUS.md final update, commit
+
 ## Stack and constraints
 
 - Next.js 16 (App Router), React 19, Tailwind CSS v4, TypeScript 7, three.js (homepage NX-01 only).

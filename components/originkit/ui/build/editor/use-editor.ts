@@ -178,6 +178,8 @@ export function useEditor() {
 
   const save = useCallback(() => {
     const saved = saveToLibrary(storage(), project);
+    // Write the recovery copy now, marked clean: the debounced autosave could otherwise lose a reload race.
+    writeAutosave(storage(), { project: { ...project, updatedAt: saved.updatedAt }, savedAt: new Date().toISOString(), clean: true });
     setMeta((m) => ({ ...m, updatedAt: saved.updatedAt }));
     setSavedDoc(doc);
     setSavedName(meta.name);
