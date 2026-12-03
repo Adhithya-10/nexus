@@ -143,8 +143,8 @@ components/originkit/ui/
   | Learn | 24 | Quiz integrity, logic truth tables, BJT/MOSFET regions, Kirchhoff hand solution |
   | Signal | 29 | Waveform amplitude and frequency, RMS, duty, phase, aliasing, SQNR, FFT bin and amplitude scaling, Parseval, MA/FIR responses, AM sidebands, FM Carson, PSK mapping |
   | Build and shared | 9 | ERC, BOM, project I/O, storage fallback, units parsing, search |
-  | DC solver | 25 | Series, parallel, divider, current divider, superposition, Wheatstone, switch, pot, C/L at DC; LED fit through its datasheet point, LED and 1N4148/1N4007 against a bisection reference, reverse bias, convergence failure reported; no ground, floating island, open current source, voltage loops, unsupported parts, invalid parameters, singular matrix, power warning; result invalidation key |
-  | Circuit editor | 17 | Breadboard topology, seating, bypassed parts, rotation and moves per view, delete, wires, junctions vs crossings, breadboard ↔ schematic net equality for every example, undo/redo |
+  | DC solver | 27 | Series, parallel, divider, current divider, superposition, Wheatstone, switch, pot, C/L at DC; LED fit through its datasheet point, LED and 1N4148/1N4007 against a bisection reference, reverse bias, convergence failure reported; no ground, floating island, open current source, voltage loops, unsupported parts, invalid parameters, singular matrix, power warning; result invalidation key |
+  | Circuit editor | 18 | Breadboard topology, seating, bypassed parts, rotation and moves per view, delete, wires, junctions vs crossings, breadboard ↔ schematic net equality for every example, undo/redo |
   | Project files | 9 | Export/import round trip, invalid files, v1 → v2 migration, library save, autosave recovery, BOM CSV, SPICE export and validator |
 
 - `next build` (Cycle 2): **succeeds**. 39 static pages: 8 site pages, 21 component pages and 10 lesson pages.
