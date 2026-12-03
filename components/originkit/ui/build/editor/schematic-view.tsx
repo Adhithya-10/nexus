@@ -451,7 +451,11 @@ export default function SchematicView(props: ViewProps) {
       setDragBoth(null);
       return;
     }
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    try {
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    } catch {
+      // Not an active pointer (e.g. a synthetic event): capture is an optimisation only.
+    }
     const v = vpRef.current;
     if (e.button === 1 || spaceRef.current) {
       e.preventDefault();

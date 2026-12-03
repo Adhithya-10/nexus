@@ -116,10 +116,13 @@ export type AppShellProps = {
   inspectorFallback?: ReactNode;
   /** Pages that need the full width (editors) leave out the properties panel. */
   noInspector?: boolean;
+  /** Editors start with the workspace nav collapsed to icons (expandable for this visit, global pref untouched). */
+  collapseNav?: boolean;
   children: ReactNode;
 };
 
-export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspectorFallback, noInspector = false, children }: AppShellProps) {
+export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspectorFallback, noInspector = false, collapseNav = false, children }: AppShellProps) {
+  const [navOpen, setNavOpen] = useState(false);
   const [prefs, setPrefs] = usePrefs();
   const reduced = useReducedMotion();
   const [drawer, setDrawer] = useState(false);
@@ -145,7 +148,10 @@ export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspe
         if (e.key === "/") {
           e.preventDefault();
           setSearchOpen(true);
-        } else if (e.key === "[") setPrefs((p) => ({ ...p, sidebarCollapsed: !p.sidebarCollapsed }));
+        } else if (e.key === "[") {
+          if (collapseNav) setNavOpen((v) => !v);
+          else setPrefs((p) => ({ ...p, sidebarCollapsed: !p.sidebarCollapsed }));
+        }
         else if (e.key === "]") setPrefs((p) => ({ ...p, inspectorOpen: !p.inspectorOpen }));
       }
       if (e.key === "Escape") {
@@ -155,9 +161,9 @@ export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspe
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setPrefs]);
+  }, [setPrefs, collapseNav]);
 
-  const collapsed = hydrated && prefs.sidebarCollapsed;
+  const collapsed = collapseNav ? !navOpen : hydrated && prefs.sidebarCollapsed;
   const inspectorOpen = !noInspector && (!hydrated || prefs.inspectorOpen);
 
   const navList = (compact: boolean, onNavigate?: () => void) => (
@@ -223,7 +229,7 @@ export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspe
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-pressed={!collapsed}
             title="Toggle sidebar  ["
-            onClick={() => setPrefs((p) => ({ ...p, sidebarCollapsed: !p.sidebarCollapsed }))}
+            onClick={() => (collapseNav ? setNavOpen((v) => !v) : setPrefs((p) => ({ ...p, sidebarCollapsed: !p.sidebarCollapsed })))}
           >
             <IconSidebar />
           </button>

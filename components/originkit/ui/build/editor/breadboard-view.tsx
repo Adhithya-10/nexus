@@ -467,7 +467,11 @@ export default function BreadboardView(props: ViewProps) {
         return;
       }
     }
-    svg.setPointerCapture(e.pointerId);
+    try {
+      svg.setPointerCapture(e.pointerId);
+    } catch {
+      // Not an active pointer (synthetic event): capture is an optimisation only.
+    }
     const sx = e.clientX;
     const sy = e.clientY;
     if (e.button === 1 || spaceRef.current) {

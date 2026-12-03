@@ -20,7 +20,7 @@ import SchematicView from "./schematic-view";
 import { schematicToSvg, svgToPng } from "./schematic-svg";
 import Toolbar, { type FileActions } from "./toolbar";
 import { EMPTY_SEL, type ViewProps, type WorkspaceTab } from "./types";
-import { IClose, IPalette, IProps, SEV, download, fileSafe } from "./ui";
+import { IClose, IFit, IPalette, IProps, IZoomIn, IZoomOut, SEV, TB, download, fileSafe } from "./ui";
 import { useEditor, type EditorState } from "./use-editor";
 
 type DialogState =
@@ -324,7 +324,7 @@ export default function BuildEditor() {
   const showGallery = ed.hydrated && ed.empty && !blank && (ed.tab === "bb" || ed.tab === "sch");
 
   return (
-    <AppShell section="build" noInspector crumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Build", href: "/build" }, { label: ed.meta.name }]}>
+    <AppShell section="build" noInspector collapseNav crumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Build", href: "/build" }, { label: ed.meta.name }]}>
       <div className="nx-build flex h-full min-h-0 flex-col" data-mode={ed.prefs.mode}>
         <Toolbar ed={ed} file={file} />
         <div className="relative flex min-h-0 flex-1">
@@ -345,6 +345,19 @@ export default function BuildEditor() {
             {ed.tab === "results" && (
               <div className="h-full overflow-y-auto">
                 <ResultsPanel ed={ed} />
+              </div>
+            )}
+            {(ed.tab === "bb" || ed.tab === "sch") && !showGallery && (
+              <div role="group" aria-label="Zoom" className="absolute right-3 top-3 z-10 flex items-center gap-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[#03060c]/85 p-0.5 backdrop-blur">
+                <TB label="Zoom out" kbd="−" onClick={() => ed.handle()?.zoom(1 / 1.25)}>
+                  <IZoomOut />
+                </TB>
+                <TB label="Fit to view" kbd="F" onClick={() => ed.handle()?.fit()}>
+                  <IFit />
+                </TB>
+                <TB label="Zoom in" kbd="+" onClick={() => ed.handle()?.zoom(1.25)}>
+                  <IZoomIn />
+                </TB>
               </div>
             )}
             {showGallery && <Gallery ed={ed} onBlank={() => setBlank(true)} />}
