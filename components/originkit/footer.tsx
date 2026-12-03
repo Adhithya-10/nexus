@@ -3,7 +3,7 @@ import { StageDot, STAGE_LABEL, type Stage } from "@/components/originkit/ui/sha
 const SERVICES: { label: string; href: string; stage: Stage }[] = [
   { label: "Engineering Toolkit", href: "/toolkit", stage: "available" },
   { label: "Component Explorer", href: "/components", stage: "available" },
-  { label: "Virtual Circuit Lab", href: "/build", stage: "preview" },
+  { label: "Virtual Circuit Lab", href: "/build", stage: "available" },
   { label: "Signal Visualizer", href: "/simulate", stage: "available" },
   { label: "Project Hub", href: "/projects", stage: "preview" },
   { label: "NEXUS AI", href: "#ai", stage: "planned" },

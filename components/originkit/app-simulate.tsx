@@ -2,7 +2,8 @@
 
 // The /simulate workspace: function generator & oscilloscope, the DSP laboratory and the communication laboratory.
 // Deep-linked as /simulate?lab=<scope|dsp|comms>&demo=<id> (lib/nexus/registry LABS). Every display is a generated
-// signal or an educational model, labelled as such; there is no circuit simulation engine behind these yet.
+// signal or an educational model, labelled as such. DC circuit simulation (MNA) lives in the Build workspace: the card
+// at the bottom links to it. Circuit results are never fed to these instruments as fabricated waveforms.
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -89,7 +90,8 @@ function SimulateWorkspace() {
       sidebarTitle="Labs"
       inspectorFallback={
         <InspectorSection title="Simulate">
-          <p className="m-0 text-[13px] leading-[1.55] text-[var(--muted)]">Generated signals and educational models. Circuit simulation (MNA / SPICE) is in development.</p>
+          <p className="m-0 text-[13px] leading-[1.55] text-[var(--muted)]">Generated signals and educational models. DC circuit simulation runs in the Build workspace; transient and AC analysis are planned.</p>
+          <Link href="/build?tab=results" className="text-[13px] text-[var(--accent)] hover:underline">Open DC circuit analysis →</Link>
         </InspectorSection>
       }
     >
@@ -111,8 +113,26 @@ function SimulateWorkspace() {
           )}
         </div>
         {lab.id === "scope" ? <ScopeLab /> : lab.id === "dsp" ? <DspLab key={demo?.id} demo={demo?.id ?? "sampling"} /> : <CommsLab key={demo?.id} demo={demo?.id ?? "am"} />}
+        <section aria-labelledby="dc-entry" className="instrument grid gap-[var(--space-4)] p-[var(--space-5)] md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+          <div className="flex flex-col gap-[var(--space-2)]">
+            <span className="label">DC circuit analysis · available</span>
+            <h2 id="dc-entry" className="m-0 text-[22px] tracking-[-0.02em]">Solve a real circuit, not a waveform.</h2>
+            <p className="m-0 max-w-[68ch] text-[14px] leading-[1.6] text-[var(--muted)]">
+              Build on the breadboard or in the schematic, then solve the DC operating point with Modified Nodal Analysis: node voltages, branch currents, power, LED and diode
+              currents from the Shockley model, and a multimeter that can model its own loading. The solver reports floating nodes, source conflicts and non-convergence instead of guessing.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-[var(--space-2)]">
+            <Link href="/build?example=divider&tab=results" className="btn btn-primary h-10! px-4! text-[14px]!">
+              Open a voltage divider
+            </Link>
+            <Link href="/build?tab=results" className="btn btn-ghost h-10! px-4! text-[14px]!">
+              DC results
+            </Link>
+          </div>
+        </section>
         <p className="m-0 border-t border-[var(--border)] pt-[var(--space-4)] text-[13px] leading-[1.6] text-[var(--muted)]">
-          Honest scope: these instruments show generated signals and ideal educational models, computed sample by sample. They do not measure a circuit. Circuit-driven probing arrives with the circuit simulation engine, which is in development.
+          Honest scope: the instruments above show generated signals and ideal educational models, computed sample by sample. They do not measure a circuit. DC results from the Build workspace are not shown here as waveforms; transient analysis, which would produce real circuit waveforms, is planned.
         </p>
       </WorkspaceBody>
     </AppShell>

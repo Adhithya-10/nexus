@@ -288,12 +288,14 @@ export default function LessonView({ slug }: { slug: string }) {
         </header>
 
         <div className="@container">
-          <div className="grid gap-[var(--space-7)] @min-[800px]:grid-cols-[minmax(0,1fr)_minmax(340px,44%)] @min-[800px]:gap-[var(--space-6)] @min-[1100px]:gap-[var(--space-7)]">
-            <aside aria-label="Interactive figure" className="w-full min-w-0 max-w-[600px] @min-[800px]:order-2 @min-[800px]:sticky @min-[800px]:top-[var(--space-5)] @min-[800px]:max-h-[calc(100dvh-52px-var(--space-5)*2)] @min-[800px]:max-w-none @min-[800px]:self-start @min-[800px]:overflow-y-auto @min-[800px]:overscroll-contain @min-[800px]:rounded-[var(--radius-lg)]">
+          {/* Side by side only when the figure column gets at least 500 px, so its 400-unit SVGs draw at ≥ 1.15× (see FIGURE_MIN_WIDTH) and no
+              label falls under 12 px; narrower, the figure stacks above the text at up to 600 px wide. */}
+          <div className="grid gap-[var(--space-7)] @min-[1060px]:grid-cols-[minmax(0,1fr)_minmax(500px,44%)] @min-[1060px]:gap-[var(--space-6)] @min-[1200px]:gap-[var(--space-7)]">
+            <aside aria-label="Interactive figure" className="w-full min-w-0 max-w-[600px] @min-[1060px]:order-2 @min-[1060px]:sticky @min-[1060px]:top-[var(--space-5)] @min-[1060px]:max-h-[calc(100dvh-52px-var(--space-5)*2)] @min-[1060px]:max-w-none @min-[1060px]:self-start @min-[1060px]:overflow-y-auto @min-[1060px]:overscroll-contain @min-[1060px]:rounded-[var(--radius-lg)]">
               <Lab />
             </aside>
 
-            <article ref={articleRef} className="nx-prose @container min-w-0 max-w-[72ch] @min-[800px]:order-1">
+            <article ref={articleRef} className="nx-prose @container min-w-0 max-w-[72ch] @min-[1060px]:order-1">
               {parts.map((p, i) => (
                 <section key={p.id} aria-labelledby={p.id}>
                   <PartHeading index={i} id={p.id} title={LESSON_PARTS[i].title} />

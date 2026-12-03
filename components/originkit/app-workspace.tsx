@@ -15,7 +15,7 @@ import { CALCULATORS, CAPABILITIES, LABS, LESSONS, calculatorHref, labHref, type
 const MODES: { id: Mode; title: string; line: string; href: string; Icon: typeof IconLearn }[] = [
   { id: "learn", title: "Learn", line: "Interactive lessons and the component library.", href: "/learn", Icon: IconLearn },
   { id: "simulate", title: "Simulate", line: "Function generator, oscilloscope, DSP and comms labs.", href: "/simulate", Icon: IconSimulate },
-  { id: "build", title: "Build", line: "Circuit model, rule checks and BOM. Editors in development.", href: "/build", Icon: IconBuild },
+  { id: "build", title: "Build", line: "Breadboard and schematic editors with rule checks, DC simulation and export.", href: "/build", Icon: IconBuild },
 ];
 
 const QUICK_TOOLS = ["ohms-law", "voltage-divider", "led-resistor", "rc-low-pass", "colour-code-decoder", "dbm-watts"];

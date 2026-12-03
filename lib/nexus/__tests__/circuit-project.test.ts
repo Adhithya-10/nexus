@@ -53,7 +53,7 @@ describe("project files", () => {
     for (const [text, re] of cases) {
       const r = importProjectJson(text);
       assert.equal(r.ok, false);
-      assert.match((r as { errors: string[] }).errors.join(" "), re);
+      assert.match((r as unknown as { errors: string[] }).errors.join(" "), re);
     }
     const p = JSON.parse(exportProjectJson(newProjectV2("x", divider())));
     const broken = structuredClone(p);
@@ -62,14 +62,14 @@ describe("project files", () => {
     broken.circuit.parts[2].params.resistance = -1;
     const r = importProjectJson(JSON.stringify(broken));
     assert.equal(r.ok, false);
-    const msg = (r as { errors: string[] }).errors.join("\n");
+    const msg = (r as unknown as { errors: string[] }).errors.join("\n");
     assert.match(msg, /flux-capacitor/);
     assert.match(msg, /missing part "nope"/);
     assert.match(msg, /unknown hole "z99"/);
     const dupHole = structuredClone(p);
     const seat = dupHole.circuit.links.find((l: { kind: string }) => l.kind === "seat");
     dupHole.circuit.links.push({ ...seat, id: "dup" });
-    assert.match((importProjectJson(JSON.stringify(dupHole)) as { errors: string[] }).errors.join(), /used twice/);
+    assert.match((importProjectJson(JSON.stringify(dupHole)) as unknown as { errors: string[] }).errors.join(), /used twice/);
   });
 
   test("version 1 netlist files migrate to version 2", () => {

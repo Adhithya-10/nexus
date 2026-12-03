@@ -4,7 +4,7 @@
 // markers and an animation clock that only runs while the figure is on screen and motion is allowed. Nothing here
 // invents numbers: every series and readout is passed in by a lab that computed it from lib/nexus.
 
-import { useEffect, useId, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { OriginBadge } from "@/components/originkit/ui/shell/controls";
 import { useReducedMotion } from "@/components/originkit/ui/shell/store";
@@ -52,6 +52,37 @@ export function useAnimationTime(ref: RefObject<Element | null>, enabled = true)
 
 // ---------- Frame ----------
 
+/** Lab SVGs are drawn on a 400-unit-wide viewBox with 11–13 unit labels; at 460 px (a little padding included) every label is ≥ 12 px. */
+const FIGURE_MIN_WIDTH = 460;
+
+/**
+ * The figure screen. Its drawing never shrinks below FIGURE_MIN_WIDTH, so labels stay legible on phones; when the
+ * screen is narrower than that it scrolls sideways, becomes a keyboard-focusable region and says so.
+ */
+function FigureScreen({ title, children }: { title: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setOverflow(el.scrollWidth > el.clientWidth + 1));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <>
+      <div
+        ref={ref}
+        className="screen relative overflow-x-auto overflow-y-hidden overscroll-x-contain focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+        {...(overflow ? { tabIndex: 0, role: "region", "aria-label": `${title} (scrolls sideways)` } : {})}
+      >
+        <div className="relative" style={{ minWidth: FIGURE_MIN_WIDTH }}>{children}</div>
+      </div>
+      {overflow && <p className="m-0 -mt-[var(--space-2)] text-[12px] text-[var(--muted)]">Drawn at full size: swipe the figure sideways to see all of it.</p>}
+    </>
+  );
+}
+
 export function LabFrame({
   fig,
   title,
@@ -82,7 +113,7 @@ export function LabFrame({
         {origin && <OriginBadge origin={origin} />}
       </header>
       {toolbar && <div className="flex flex-wrap items-center gap-[var(--space-2)]">{toolbar}</div>}
-      <div className="screen relative overflow-hidden">{children}</div>
+      <FigureScreen title={title}>{children}</FigureScreen>
       {readouts && (
         <div aria-live="polite" className="grid grid-cols-2 gap-x-[var(--space-4)] gap-y-[var(--space-3)] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg)] p-[var(--space-3)] @min-[420px]:grid-cols-3">
           {readouts}

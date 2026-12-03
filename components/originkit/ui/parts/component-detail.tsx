@@ -312,7 +312,7 @@ export default function ComponentDetail({ id }: { id: string }) {
           <div className={`grid gap-[var(--space-5)] ${layout?.kind === "board" ? "" : def.terminals.length > 6 ? "xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]" : "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]"}`}>
             <div className="instrument flex flex-col gap-[var(--space-4)] p-[var(--space-4)] md:p-[var(--space-5)]">
               <div className="screen nx-canvas-grid overflow-hidden p-[var(--space-3)] md:p-[var(--space-5)]">
-                <PinoutView def={def} active={active} onActive={setHover} onPin={togglePin} className={`mx-auto w-full ${layout?.kind === "board" ? (layout.width > 40 ? "max-w-[920px]" : "max-w-[600px]") : "max-w-[640px]"}`} />
+                <PinoutView def={def} active={active} onActive={setHover} onPin={togglePin} pinned={pinned} className={`mx-auto w-full ${layout?.kind === "board" ? (layout.width > 40 ? "max-w-[920px]" : "max-w-[600px]") : "max-w-[640px]"}`} />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
                 <Legend def={def} />

@@ -80,13 +80,17 @@ export type LogicLevels = {
   readonly note: string;
 };
 
-/** 74HC CMOS input thresholds at VCC = 5 V: typical 74HC datasheet values (0.7·VCC and 0.3·VCC). */
+/**
+ * 74HC CMOS input thresholds at VCC = 5 V. TI SN74HC00 (SCLS181H, §6.3 Recommended Operating Conditions) specifies
+ * VIH ≥ 3.15 V / VIL ≤ 1.35 V at VCC = 4.5 V and 4.2 V / 1.8 V at 6 V, i.e. 0.7·VCC and 0.3·VCC; at 5 V that is
+ * 3.5 V and 1.5 V. https://www.ti.com/lit/ds/symlink/sn74hc00.pdf
+ */
 export const HC74_5V: LogicLevels = {
   family: "74HC (CMOS)",
   vcc: 5,
   vihMin: 3.5,
   vilMax: 1.5,
-  note: "Typical 74HC datasheet values at VCC = 5 V. Check the datasheet of the exact part and supply voltage.",
+  note: "0.7·VCC and 0.3·VCC at VCC = 5 V, as TI's SN74HC00 datasheet specifies (3.15 V / 1.35 V at 4.5 V). Check the datasheet of the exact part and supply voltage.",
 };
 
 export type InputReading = "low" | "high" | "undefined";

@@ -6,14 +6,14 @@ import { Capabilities, type Stage } from "@/components/originkit/ui/shared/statu
 import Workspace from "@/components/originkit/ui/build/workspace";
 
 const ROADMAP: { name: string; stage: Stage }[] = [
-  { name: "Series-loop workspace", stage: "preview" },
-  { name: "Electrical rule checking", stage: "preview" },
-  { name: "Bill of materials", stage: "preview" },
-  { name: "Schematic editor", stage: "development" },
-  { name: "Drag-and-drop breadboard", stage: "development" },
+  { name: "Drag-and-drop breadboard", stage: "available" },
+  { name: "Schematic editor", stage: "available" },
+  { name: "Electrical rule checking", stage: "available" },
+  { name: "Bill of materials & SPICE export", stage: "available" },
+  { name: "Save, import & export", stage: "available" },
+  { name: "Series-loop mini workspace", stage: "preview" },
   { name: "Code editor · Arduino, ESP32, Pico", stage: "planned" },
   { name: "PCB design", stage: "planned" },
-  { name: "Save, import & export", stage: "planned" },
 ];
 
 export default function Build() {

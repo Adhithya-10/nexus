@@ -9,8 +9,8 @@ const ROADMAP: { name: string; stage: Stage }[] = [
   { name: "Oscilloscope & waveform generator", stage: "available" },
   { name: "FFT & spectrum analysis", stage: "available" },
   { name: "Modulation & communication systems (educational models)", stage: "available" },
-  { name: "DC & AC circuit simulation", stage: "development" },
-  { name: "Transient & frequency-response analysis", stage: "development" },
+  { name: "DC circuit simulation (MNA, diodes & LEDs)", stage: "available" },
+  { name: "AC, transient & frequency-response analysis", stage: "planned" },
   { name: "Embedded system simulation", stage: "planned" },
   { name: "Transmission lines & RF tools", stage: "planned" },
 ];

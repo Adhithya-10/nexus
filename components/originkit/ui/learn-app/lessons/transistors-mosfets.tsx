@@ -125,7 +125,7 @@ function TransistorLab() {
             {family.map((g) => {
               const id = mosfetDrainCurrent(g, 10, p).id;
               return id < idMax * 0.98 ? (
-                <text key={g} x={right - 2} y={sy(id) - 4} textAnchor="end" fontSize="10.5" fill="#a5b4fc">{g} V</text>
+                <text key={g} x={right - 2} y={sy(id) - 4} textAnchor="end" fontSize="11" fill="#a5b4fc">{g} V</text>
               ) : null;
             })}
             <text x={sx(0.3)} y={top + 12} fontSize="11" fill="var(--gold)">VDS = VGS − Vth</text>

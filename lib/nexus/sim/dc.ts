@@ -488,8 +488,8 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
   type Run = { ok: true; x: Float64Array; vd: Float64Array; it: number; res: number } | { ok: false; reason: "singular" | "noconv"; row?: number; it: number };
   let totalIt = 0;
   const newton = (x0: Float64Array, vd0: Float64Array, gNode: number, src: number): Run => {
-    let x = x0;
-    let vd = Float64Array.from(vd0);
+    let x: Float64Array = x0;
+    let vd: Float64Array = Float64Array.from(vd0);
     for (let it = 1; it <= opt.maxIter; it++) {
       totalIt++;
       const { A, b } = assemble(vd, gNode, src);
@@ -517,8 +517,8 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
     return { ok: false, reason: "noconv", it: opt.maxIter };
   };
 
-  const zero = new Float64Array(size);
-  const vd0 = new Float64Array(diodes.length);
+  const zero: Float64Array = new Float64Array(size);
+  const vd0: Float64Array = new Float64Array(diodes.length);
   let method: SolveStats["method"] = diodes.length ? "newton" : "linear";
   let run = newton(zero, vd0, 0, 1);
   if (!run.ok && run.reason === "singular") {
@@ -535,8 +535,8 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
   if (!run.ok) {
     // Fallback 1: gmin stepping (a conductance from every node to ground, reduced decade by decade).
     method = "gmin-stepping";
-    let x = zero;
-    let vd = vd0;
+    let x: Float64Array = zero;
+    let vd: Float64Array = vd0;
     let good = true;
     for (let g = 1e-2; g >= 1e-12 * 0.99; g /= 10) {
       const r = newton(x, vd, g, 1);

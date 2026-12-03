@@ -54,12 +54,14 @@ type Props = {
   onActive: (id: string | null) => void;
   /** Click / Enter / Space on a pin. */
   onPin?: (id: string) => void;
+  /** The pinned terminal (click / Enter), if the host tracks it: on phones its callout opens under it. */
+  pinned?: string | null;
   className?: string;
 };
 
 const MONO = "var(--font-mono)";
 
-type Ctx = { def: ComponentDefinition; active: string | null; onActive: (id: string | null) => void; onPin?: (id: string) => void };
+type Ctx = { def: ComponentDefinition; active: string | null; onActive: (id: string | null) => void; onPin?: (id: string) => void; pinned?: string | null };
 const PinCtx = createContext<Ctx | null>(null);
 
 /** One interactive pin: its pad plus its label, as a single focusable group. Stable at module level so focus survives re-renders. */
@@ -95,11 +97,11 @@ function Pin({ id, children }: { id: string; children: (on: boolean, colour: str
   );
 }
 
-export default function PinoutView({ def, active, onActive, onPin, className }: Props) {
+export default function PinoutView({ def, active, onActive, onPin, pinned, className }: Props) {
   const layout = layoutOf(def.id);
   if (!layout) return null;
   return (
-    <PinCtx.Provider value={{ def, active, onActive, onPin }}>
+    <PinCtx.Provider value={{ def, active, onActive, onPin, pinned }}>
       <div className={className}>
         <style>{`.nx-pin:focus-visible .nx-pad{stroke:#fff;stroke-width:2.5}.nx-pin .nx-pad{transition:fill var(--dur-fast) var(--ease-std),stroke var(--dur-fast) var(--ease-std)}`}</style>
         {render(layout, def, active)}
@@ -130,7 +132,18 @@ function render(layout: PackageLayout, def: ComponentDefinition, active: string 
     case "two-terminal":
       return <TwoTerminal layout={layout} def={def} />;
     case "board":
-      return <Board layout={layout} def={def} active={active} />;
+      // Phones get the headers as tappable strips in physical order (the to-scale drawing would put 38–40 pins in
+      // ~300 px: 5–7 px labels, 14 px targets); from the md breakpoint up the drawing is unchanged.
+      return (
+        <>
+          <div className="hidden md:block">
+            <Board layout={layout} def={def} active={active} />
+          </div>
+          <div className="md:hidden">
+            <BoardStrips layout={layout} def={def} />
+          </div>
+        </>
+      );
     case "module":
       return <Module layout={layout} def={def} />;
     case "relay":
@@ -438,6 +451,83 @@ function Board({ layout, def, active }: { layout: Extract<PackageLayout, { kind:
         {layout.label}
       </text>
     </svg>
+  );
+}
+
+// ---------- Boards on phones: header strips ----------
+
+function BoardStrips({ layout, def }: { layout: Extract<PackageLayout, { kind: "board" }>; def: ComponentDefinition }) {
+  const ctx = useContext(PinCtx);
+  if (!ctx) return null;
+  const open = ctx.pinned ?? null;
+  return (
+    <div className="flex flex-col gap-3" style={{ fontFamily: MONO }}>
+      <p className="m-0 font-sans text-[13px] leading-[1.5] text-[var(--muted)]">
+        {layout.label}. Each header is listed in the order its pins sit on the board. Tap a pin for its name and functions.
+      </p>
+      <div className={`grid gap-3 ${layout.headers.length > 1 ? "grid-cols-2" : ""}`}>
+        {layout.headers.map((h) => (
+          <section key={h.id} aria-label={`${h.label} header`} className="flex min-w-0 flex-col gap-1">
+            <h3 className="m-0 text-[11px] font-normal uppercase tracking-[0.12em] text-[var(--muted)]">{h.label}</h3>
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {h.pins.map((id, i) => {
+                if (id === null) return null;
+                const t = def.terminals.find((x) => x.id === id);
+                if (!t) return null;
+                const tone = pinTone(t);
+                const colour = TONE_COLOUR[tone];
+                const on = ctx.active === id;
+                const expanded = open === id;
+                const num = typeof t.pin === "number" ? t.pin : i + 1;
+                const calloutId = `pin-callout-${def.id}-${id}`;
+                return (
+                  <li key={id} className="m-0 flex flex-col">
+                    <button
+                      type="button"
+                      data-pin-strip={id}
+                      aria-expanded={expanded}
+                      aria-controls={expanded ? calloutId : undefined}
+                      onFocus={() => ctx.onActive(id)}
+                      onBlur={() => ctx.onActive(null)}
+                      onClick={() => ctx.onPin?.(id)}
+                      className={`flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border px-2 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
+                        expanded || on ? "border-[color-mix(in_oklab,var(--accent)_45%,var(--border))] bg-[rgba(34,211,238,0.08)]" : "border-[var(--border)] bg-[rgba(3,6,12,0.6)] active:bg-[rgba(34,211,238,0.06)]"
+                      }`}
+                    >
+                      <span aria-hidden="true" className="relative inline-flex size-3.5 shrink-0 items-center justify-center rounded-[3px] border" style={{ borderColor: colour, background: expanded || on ? colour : "transparent" }}>
+                        {tone === "danger" && !(expanded || on) && <span className="text-[10px] leading-none" style={{ color: colour }}>×</span>}
+                      </span>
+                      <span className="w-5 shrink-0 text-[11.5px] tabular-nums text-[var(--muted)]">{num}</span>
+                      <span className={`min-w-0 flex-1 py-1 text-[13.5px] leading-tight [overflow-wrap:anywhere] ${expanded || on ? "text-[var(--fg)]" : "text-[#c7cfdc]"}`}>{t.name.replace(/^ICSP /, "")}</span>
+                      <span className="sr-only">{`, ${TONE_LABEL[tone]}${expanded ? ", details shown" : ""}`}</span>
+                    </button>
+                    {expanded && (
+                      <div id={calloutId} className="mt-1 flex flex-col gap-1.5 rounded-[var(--radius-sm)] border-l-2 bg-[#0b1220] px-2.5 py-2 font-sans" style={{ borderColor: colour }}>
+                        <span className="text-[14px] font-medium leading-tight text-[var(--fg)] [overflow-wrap:anywhere]">{t.name}</span>
+                        <span className="font-[family-name:var(--font-mono)] text-[11.5px] text-[var(--muted)]">
+                          {t.pin !== undefined ? `Pin ${t.pin} · ` : ""}
+                          {TONE_LABEL[tone]}
+                        </span>
+                        {t.functions && t.functions.length > 0 && (
+                          <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
+                            {t.functions.map((f) => (
+                              <li key={f} className="m-0 rounded-[4px] border border-[var(--border)] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[11.5px] leading-snug text-[#c7cfdc]">
+                                {f}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {t.description && <p className="m-0 text-[13px] leading-[1.5] text-[rgba(242,245,250,0.88)]">{t.description}</p>}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
   );
 }
 

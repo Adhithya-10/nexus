@@ -131,6 +131,8 @@ export type LedColour = {
 /**
  * Typical forward voltages of common indicator LEDs at about 20 mA. These are typical ranges, not specifications:
  * the exact value depends on the semiconductor, the part and the current. Always check your LED's datasheet.
+ * Spot check: Kingbright WP7113SRD/D (5 mm Super Bright Red) gives VF 1.85 V typ, 2.5 V max at 20 mA
+ * (https://www.kingbrightusa.com/images/catalog/SPEC/WP7113SRD-D.pdf), so a real red part can exceed vfMax here.
  */
 export const LED_COLOURS: ReadonlyArray<LedColour> = [
   { id: "ir", name: "Infrared", vfMin: 1.2, vfMax: 1.6, vfTyp: 1.3, wavelength: "850–940 nm", hex: "#7a2a3a" },

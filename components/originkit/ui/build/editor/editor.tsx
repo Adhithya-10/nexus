@@ -1,0 +1,469 @@
+"use client";
+
+// The Build workspace: palette | canvas (breadboard or schematic) or netlist/results | properties, with a project
+// toolbar on top and a status bar below. Everything edits one CircuitDoc through use-editor.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { bomCsv, exportProjectJson, importProjectJson } from "@/lib/nexus/circuit/project";
+import { TEMPLATES } from "@/lib/nexus/circuit/templates";
+import { exportSpice } from "@/lib/nexus/sim/spice";
+import AppShell from "@/components/originkit/ui/shell/app-shell";
+import { useReducedMotion } from "@/components/originkit/ui/shell/store";
+import BreadboardView from "./breadboard-view";
+import { ConfirmDialog, ImportReport, OpenDialog, ShortcutsDialog } from "./dialogs";
+import Inspector from "./inspector";
+import NetlistPanel, { ErcList } from "./netlist-panel";
+import Palette from "./palette";
+import ResultsPanel from "./results-panel";
+import SchematicView from "./schematic-view";
+import { schematicToSvg, svgToPng } from "./schematic-svg";
+import Toolbar, { type FileActions } from "./toolbar";
+import { EMPTY_SEL, type ViewProps, type WorkspaceTab } from "./types";
+import { IClose, IPalette, IProps, SEV, download, fileSafe } from "./ui";
+import { useEditor, type EditorState } from "./use-editor";
+
+type DialogState =
+  | { kind: "open" }
+  | { kind: "shortcuts" }
+  | { kind: "import"; errors: ReadonlyArray<string>; notes: ReadonlyArray<string> }
+  | { kind: "confirm"; title: string; message: string; confirm: string; run: () => void; secondary?: { label: string; run: () => void } }
+  | null;
+
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+// ---------- Empty state: examples ----------
+
+function Gallery({ ed, onBlank }: { ed: EditorState; onBlank: () => void }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center overflow-y-auto p-4">
+      <div className="instrument pointer-events-auto w-full max-w-[640px] overflow-hidden">
+        <div className="flex flex-col gap-1.5 border-b border-[var(--border)] px-5 pb-4 pt-5">
+          <span className="label">Start from an example</span>
+          <h2 className="m-0 text-[22px] tracking-[-0.02em]">Six circuits, wired on the breadboard and in the schematic.</h2>
+          <p className="m-0 text-[13.5px] leading-[1.55] text-[var(--muted)]">Each one solves with the DC engine and comes with steps to check the answer by hand. Or drag parts from the palette onto the board.</p>
+        </div>
+        <ol className="m-0 list-none p-0">
+          {TEMPLATES.map((t, i) => (
+            <li key={t.id} className="border-b border-[var(--border)] last:border-b-0">
+              <button type="button" onClick={() => ed.openTemplate(t.id)} className="group grid w-full cursor-pointer grid-cols-[28px_1fr_auto] items-center gap-3 bg-transparent px-5 py-2.5 text-left transition-colors hover:bg-[rgba(34,211,238,0.04)]">
+                <span className="font-[family-name:var(--font-mono)] text-[11px] text-[var(--muted)]">{String(i + 1).padStart(2, "0")}</span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-[14px] text-[var(--fg)] group-hover:text-[var(--accent)]">{t.name}</span>
+                  <span className="truncate text-[12.5px] text-[var(--muted)]">{t.blurb}</span>
+                </span>
+                <span className="font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.1em] text-[var(--gold)]/85">{t.level}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] bg-[rgba(3,6,12,0.6)] px-5 py-3">
+          <span className="text-[12px] text-[var(--muted)]">Everything stays in this browser. Nothing is uploaded.</span>
+          <button type="button" onClick={onBlank} className="inline-flex h-8 cursor-pointer items-center rounded-[var(--radius-sm)] border border-[var(--border)] bg-transparent px-3 text-[12.5px] text-[var(--fg)] hover:border-[var(--accent)]/50">
+            Start blank
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Status bar ----------
+
+function StatusBar({ ed, onPalette, onProps }: { ed: EditorState; onPalette: () => void; onProps: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener("pointerdown", h);
+    return () => window.removeEventListener("pointerdown", h);
+  }, [open]);
+  const n = (s: "error" | "warning" | "info") => ed.erc.filter((x) => x.severity === s).length;
+  const hovered = ed.hoverNet ? ed.netlist.nets.find((x) => x.key === ed.hoverNet) : null;
+  const rats = ed.tab === "sch" ? ed.ratsSch : ed.tab === "bb" ? ed.ratsBb : 0;
+  let solver: { text: string; tone: string };
+  if (ed.solving) solver = { text: "Solving…", tone: "text-[var(--muted)]" };
+  else if (ed.stale) solver = { text: "Results out of date", tone: "text-[var(--gold)]" };
+  else if (ed.failed) solver = { text: `No solution · ${ed.failed.diagnostics[0]?.code ?? "error"}`, tone: "text-[#ff9aa2]" };
+  else if (ed.fresh) solver = { text: `Solved · ${ed.fresh.stats.unknowns} unknowns · ${ed.fresh.stats.method} · ${ed.fresh.stats.iterations} it`, tone: "text-[var(--accent)]" };
+  else solver = { text: ed.prefs.auto ? "Auto · waiting for a circuit" : "Not run", tone: "text-[var(--muted)]" };
+  return (
+    <div className="relative z-20 flex h-8 shrink-0 items-center gap-3 border-t border-[var(--border)] bg-[rgba(8,12,22,0.92)] px-2 font-[family-name:var(--font-mono)] text-[11px] text-[var(--muted)]">
+      <button type="button" onClick={onPalette} className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-[4px] px-1.5 hover:text-[var(--fg)] lg:hidden" aria-label="Show parts palette">
+        <IPalette width={14} height={14} /> Parts
+      </button>
+      <div ref={ref} className="relative">
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="inline-flex h-6 cursor-pointer items-center gap-2 rounded-[4px] px-1.5 hover:bg-[rgba(242,245,250,0.04)] hover:text-[var(--fg)]" title="Electrical rule check">
+          ERC
+          {(["error", "warning", "info"] as const).map((s) => (
+            <span key={s} className="inline-flex items-center gap-1">
+              <span className={`size-1.5 rounded-full ${SEV[s].dot}`} aria-hidden="true" />
+              <span className={n(s) ? SEV[s].text : ""}>{n(s)}</span>
+              <span className="sr-only">{SEV[s].label}s</span>
+            </span>
+          ))}
+        </button>
+        {open && (
+          <div className="absolute bottom-[calc(100%+6px)] left-0 z-50 max-h-[50dvh] w-[min(520px,92vw)] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[#0a1020] font-[family-name:var(--font-body)] shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)]">
+            <ErcList ed={ed} />
+          </div>
+        )}
+      </div>
+      <span className={`truncate ${solver.tone}`} role="status">
+        {solver.text}
+      </span>
+      {rats > 0 && (
+        <span className="hidden truncate text-[var(--gold)]/90 md:inline" title="Both views share one netlist; dashed lines are connections not yet drawn in this view">
+          {rats} connection{rats === 1 ? "" : "s"} not drawn in this view
+        </span>
+      )}
+      <span className="ml-auto hidden truncate sm:inline">{hovered ? <>net <span className="text-[var(--accent)]">{hovered.ground ? "0 · GND" : hovered.name}</span> · {hovered.pins.length} terminals</> : ed.prefs.mode === "pro" ? `${ed.doc.parts.length} parts · ${ed.netlist.nets.length} nets` : ""}</span>
+      <button type="button" onClick={onProps} className="ml-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-[4px] px-1.5 hover:text-[var(--fg)] sm:ml-0 min-[1180px]:hidden" aria-label="Show properties">
+        <IProps width={14} height={14} /> Properties
+      </button>
+    </div>
+  );
+}
+
+// ---------- Editor ----------
+
+export default function BuildEditor() {
+  const ed = useEditor();
+  const reducedMotion = useReducedMotion();
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [propsOpen, setPropsOpen] = useState(false);
+  const [blank, setBlank] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  // ---------- File actions ----------
+  const guardUnsaved = useCallback(
+    (title: string, run: () => void) => {
+      if (!ed.dirty || ed.empty) return run();
+      setDialog({
+        kind: "confirm",
+        title,
+        message: `“${ed.meta.name}” has unsaved changes. Save it to this browser first, or discard them?`,
+        confirm: "Discard and continue",
+        run,
+        secondary: {
+          label: "Save, then continue",
+          run: () => {
+            ed.save();
+            run();
+          },
+        },
+      });
+    },
+    [ed],
+  );
+
+  const base = fileSafe(ed.meta.name);
+  const file: FileActions = {
+    newProject: () =>
+      guardUnsaved("New circuit", () => {
+        ed.newProject();
+        setBlank(false);
+      }),
+    open: () => setDialog({ kind: "open" }),
+    save: ed.save,
+    importFile: () => fileInput.current?.click(),
+    exportJson: () => download(`${base}.nexus.json`, exportProjectJson({ ...ed.project, updatedAt: new Date().toISOString() }), "application/json"),
+    exportBom: () => download(`${base}-bom.csv`, bomCsv(ed.doc), "text/csv"),
+    exportSpice: () => {
+      const s = exportSpice(ed.doc, ed.meta.name);
+      download(`${base}.cir`, s.text, "text/plain");
+      if (s.skipped.length) ed.notify(`Design-only parts were left out of the SPICE netlist: ${s.skipped.join(", ")}.`, "warn");
+    },
+    exportSvg: () => download(`${base}-schematic.svg`, schematicToSvg(ed.doc, { result: ed.fresh, title: ed.meta.name }), "image/svg+xml"),
+    exportPng: async () => {
+      try {
+        const png = await svgToPng(schematicToSvg(ed.doc, { result: ed.fresh, title: ed.meta.name }), 2);
+        download(`${base}-schematic.png`, png);
+      } catch (e) {
+        ed.notify(`PNG export failed: ${(e as Error).message}. The SVG export works and can be converted elsewhere.`, "error");
+      }
+    },
+    shortcuts: () => setDialog({ kind: "shortcuts" }),
+    openExample: (id) => guardUnsaved("Open example", () => ed.openTemplate(id)),
+  };
+
+  const onImport = async (f: File | undefined) => {
+    if (!f) return;
+    const text = await f.text();
+    const r = importProjectJson(text);
+    if (!r.ok) {
+      setDialog({ kind: "import", errors: r.errors, notes: [] });
+      return;
+    }
+    guardUnsaved("Import project", () => {
+      ed.load(r.project);
+      ed.setTemplate(null);
+      ed.notify(`Imported “${r.project.name}”.`);
+      if (r.notes.length) setDialog({ kind: "import", errors: [], notes: r.notes });
+    });
+  };
+
+  // ---------- Keyboard ----------
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (dialog) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const k = e.key;
+      if (mod && k.toLowerCase() === "s") {
+        e.preventDefault();
+        ed.save();
+        return;
+      }
+      if (mod && k === "Enter") {
+        e.preventDefault();
+        ed.run();
+        return;
+      }
+      if (typing(e.target)) return;
+      if (mod && k.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) ed.redo();
+        else ed.undo();
+        return;
+      }
+      if (mod && k.toLowerCase() === "y") {
+        e.preventDefault();
+        ed.redo();
+        return;
+      }
+      if (mod && k.toLowerCase() === "d") {
+        e.preventDefault();
+        ed.duplicateSel();
+        return;
+      }
+      if (mod || e.altKey) return;
+      const canvas = ed.tab === "bb" || ed.tab === "sch";
+      switch (k) {
+        case "Escape":
+          if (ed.tool.kind !== "select") ed.setTool({ kind: "select" });
+          else ed.setSelection(EMPTY_SEL);
+          break;
+        case "v":
+        case "V":
+          ed.setTool({ kind: "select" });
+          break;
+        case "w":
+        case "W":
+          ed.setTool({ kind: "wire" });
+          if (!canvas) ed.setTab("bb");
+          break;
+        case "r":
+        case "R":
+          if (canvas) ed.rotateSel();
+          break;
+        case "Delete":
+        case "Backspace":
+          e.preventDefault();
+          ed.deleteSel();
+          break;
+        case " ":
+          if (ed.toggleSwitch()) e.preventDefault();
+          break;
+        case "f":
+        case "F":
+          ed.handle()?.fit();
+          break;
+        case "+":
+        case "=":
+          ed.handle()?.zoom(1.25);
+          break;
+        case "-":
+        case "_":
+          ed.handle()?.zoom(1 / 1.25);
+          break;
+        case "ArrowLeft":
+        case "ArrowRight":
+        case "ArrowUp":
+        case "ArrowDown":
+          if (canvas && (ed.selection.parts.length || ed.selection.nodes.length)) {
+            e.preventDefault();
+            ed.nudge(k === "ArrowLeft" ? -1 : k === "ArrowRight" ? 1 : 0, k === "ArrowUp" ? -1 : k === "ArrowDown" ? 1 : 0);
+          }
+          break;
+        case "1":
+        case "2":
+        case "3":
+        case "4":
+          ed.setTab((["bb", "sch", "netlist", "results"] as WorkspaceTab[])[Number(k) - 1]);
+          break;
+        case "?":
+          setDialog({ kind: "shortcuts" });
+          break;
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ed, dialog]);
+
+  const viewProps: ViewProps = {
+    doc: ed.doc,
+    netlist: ed.netlist,
+    result: ed.fresh,
+    selection: ed.selection,
+    tool: ed.tool,
+    wireColour: ed.prefs.wireColour,
+    overlays: ed.prefs.overlays,
+    reducedMotion,
+    beginner: ed.prefs.mode === "beginner",
+    highlightNet: ed.highlightNet,
+    commit: ed.commit,
+    select: ed.setSelection,
+    setTool: ed.setTool,
+    notify: ed.notify,
+    hoverNet: ed.setHoverNet,
+    probe: ed.probeNet,
+  };
+
+  const showGallery = ed.hydrated && ed.empty && !blank && (ed.tab === "bb" || ed.tab === "sch");
+
+  return (
+    <AppShell section="build" noInspector crumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Build", href: "/build" }, { label: ed.meta.name }]}>
+      <div className="nx-build flex h-full min-h-0 flex-col" data-mode={ed.prefs.mode}>
+        <Toolbar ed={ed} file={file} />
+        <div className="relative flex min-h-0 flex-1">
+          {/* Palette */}
+          <aside aria-label="Parts palette" className="hidden w-[216px] shrink-0 border-r border-[var(--border)] bg-[rgba(12,18,32,0.55)] lg:block">
+            <Palette tool={ed.tool} setTool={ed.setTool} beginner={ed.prefs.mode === "beginner"} />
+          </aside>
+
+          {/* Centre */}
+          <section id="nx-build-view" role="tabpanel" aria-labelledby={`tab-${ed.tab}`} className="relative min-w-0 flex-1 overflow-hidden bg-[#03060c]">
+            {ed.tab === "bb" && <BreadboardView key="bb" {...viewProps} handleRef={ed.bbRef} />}
+            {ed.tab === "sch" && <SchematicView key="sch" {...viewProps} handleRef={ed.schRef} />}
+            {ed.tab === "netlist" && (
+              <div className="h-full overflow-y-auto">
+                <NetlistPanel ed={ed} />
+              </div>
+            )}
+            {ed.tab === "results" && (
+              <div className="h-full overflow-y-auto">
+                <ResultsPanel ed={ed} />
+              </div>
+            )}
+            {showGallery && <Gallery ed={ed} onBlank={() => setBlank(true)} />}
+            {ed.tool.kind === "place" && (ed.tab === "bb" || ed.tab === "sch") && (
+              <div className="pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full border border-[var(--accent)]/40 bg-[#03060c]/90 px-3 py-1 text-[12px] text-[var(--fg)]">
+                Click the canvas to place · Esc to cancel
+              </div>
+            )}
+            {/* Toasts */}
+            <div className="pointer-events-none absolute bottom-3 right-3 z-30 flex w-[min(380px,calc(100%-24px))] flex-col gap-2" aria-live="polite">
+              {ed.toasts.map((t) => (
+                <div
+                  key={t.id}
+                  className={`pointer-events-auto flex items-start gap-2 rounded-[var(--radius-md)] border bg-[#0a1020]/95 px-3 py-2 text-[12.5px] leading-[1.45] text-[var(--fg)] shadow-[0_16px_40px_-16px_rgba(0,0,0,0.9)] backdrop-blur ${
+                    t.tone === "error" ? "border-[#ff7a85]/40" : t.tone === "warn" ? "border-[var(--gold)]/40" : "border-[var(--border)]"
+                  }`}
+                >
+                  <span className={`mt-[6px] size-1.5 shrink-0 rounded-full ${t.tone === "error" ? "bg-[#ff7a85]" : t.tone === "warn" ? "bg-[var(--gold)]" : "bg-[var(--accent)]"}`} />
+                  <span className="min-w-0 flex-1">{t.message}</span>
+                  {t.action && (
+                    <button
+                      type="button"
+                      className="shrink-0 cursor-pointer bg-transparent text-[12px] text-[var(--accent)] hover:underline"
+                      onClick={() => {
+                        t.action!.run();
+                        ed.dismiss(t.id);
+                      }}
+                    >
+                      {t.action.label}
+                    </button>
+                  )}
+                  <button type="button" aria-label="Dismiss" className="shrink-0 cursor-pointer bg-transparent text-[var(--muted)] hover:text-[var(--fg)]" onClick={() => ed.dismiss(t.id)}>
+                    <IClose width={13} height={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Properties */}
+          <aside aria-label="Properties" className="hidden w-[288px] shrink-0 overflow-y-auto overscroll-contain border-l border-[var(--border)] bg-[rgba(12,18,32,0.55)] min-[1180px]:block">
+            <Inspector ed={ed} />
+          </aside>
+
+          {/* Phone/tablet: palette drawer */}
+          {paletteOpen && (
+            <div className="absolute inset-0 z-40 lg:hidden">
+              <div className="absolute inset-0 bg-black/50" onClick={() => setPaletteOpen(false)} />
+              <div role="dialog" aria-modal="true" aria-label="Parts palette" className="absolute inset-y-0 left-0 flex w-[min(300px,86vw)] flex-col border-r border-[var(--border)] bg-[var(--surface)]">
+                <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--border)] pl-3 pr-1">
+                  <span className="font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">Parts</span>
+                  <button type="button" aria-label="Close parts" className="grid size-8 cursor-pointer place-items-center text-[var(--muted)]" onClick={() => setPaletteOpen(false)}>
+                    <IClose />
+                  </button>
+                </div>
+                <div className="min-h-0 flex-1">
+                  <Palette
+                    tool={ed.tool}
+                    setTool={ed.setTool}
+                    beginner={ed.prefs.mode === "beginner"}
+                    onPicked={() => {
+                      setPaletteOpen(false);
+                      if (ed.tab !== "bb" && ed.tab !== "sch") ed.setTab("bb");
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+          {/* Phone/tablet: properties sheet */}
+          {propsOpen && (
+            <div className="absolute inset-0 z-40 min-[1180px]:hidden">
+              <div className="absolute inset-0 bg-black/40" onClick={() => setPropsOpen(false)} />
+              <div role="dialog" aria-modal="true" aria-label="Properties" className="absolute inset-x-0 bottom-0 flex max-h-[70%] flex-col rounded-t-[var(--radius-lg)] border-t border-[var(--border)] bg-[var(--surface)] md:inset-x-auto md:inset-y-0 md:right-0 md:max-h-none md:w-[320px] md:rounded-none md:border-l md:border-t-0">
+                <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--border)] pl-3 pr-1">
+                  <span className="font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">Properties</span>
+                  <button type="button" aria-label="Close properties" className="grid size-8 cursor-pointer place-items-center text-[var(--muted)]" onClick={() => setPropsOpen(false)}>
+                    <IClose />
+                  </button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+                  <Inspector ed={ed} />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+        <StatusBar ed={ed} onPalette={() => setPaletteOpen(true)} onProps={() => setPropsOpen(true)} />
+
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,.nexus.json,application/json"
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={(e) => {
+            void onImport(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        {dialog?.kind === "open" && (
+          <OpenDialog
+            currentId={ed.meta.id}
+            onClose={() => setDialog(null)}
+            onOpen={(p) => {
+              setDialog(null);
+              guardUnsaved("Open circuit", () => {
+                ed.load(p, { saved: true });
+                ed.setTemplate(TEMPLATES.find((t) => t.name === p.name) ?? null);
+              });
+            }}
+          />
+        )}
+        {dialog?.kind === "import" && <ImportReport errors={dialog.errors} notes={dialog.notes} onClose={() => setDialog(null)} />}
+        {dialog?.kind === "shortcuts" && <ShortcutsDialog onClose={() => setDialog(null)} />}
+        {dialog?.kind === "confirm" && <ConfirmDialog title={dialog.title} message={dialog.message} confirm={dialog.confirm} onConfirm={dialog.run} secondary={dialog.secondary} onClose={() => setDialog(null)} />}
+      </div>
+    </AppShell>
+  );
+}
+
