@@ -355,6 +355,8 @@ function excellon(hits: ReadonlyArray<{ drill: number; at: Vec }>, plated: boole
     "M48",
     `; NEXUS experimental Excellon drill file, ${plated ? "PLATED (PTH)" : "NON-PLATED (NPTH)"} holes. Not validated for manufacturing.`,
     `; Created ${now.toISOString()}. Units mm, decimal coordinates, Y up (Y = -board y).`,
+    // KiCad's declaration for decimal-point coordinates (no zero suppression applies when every coordinate has a point).
+    "; FORMAT={-:-/ absolute / metric / decimal}",
     `; #@! TF.FileFunction,${plated ? "Plated,1,2,PTH" : "NonPlated,1,2,NPTH"}`,
     "FMAT,2",
     "METRIC",

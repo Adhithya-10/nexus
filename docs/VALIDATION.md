@@ -142,3 +142,83 @@ The closed-form and self-consistency checks listed in NEXUS.md under Verificatio
 bisection references, AC at f_c and resonance to 1e-9, transient against exponential solutions to 1e-5, transistor
 Jacobians against finite differences, DC = transient steady state, AC gain = transient small-signal gain) remain in the
 suite.
+
+## PCB manufacturing exports: independent parse
+
+- **Reader:** tracespace **gerber-parser 4.2.7, gerber-plotter 4.2.8** (MIT; the parser and plotter behind the tracespace.io viewer), installed outside
+  the project. Harness: `tools/validation/gerber-compare.ts`.
+- **Boards:** the four example boards (LED + resistor, divider, RC low-pass, NPN LED switch) and the divider with two
+  added vias (the examples have none).
+- **Method:** every Gerber and Excellon file is parsed and plotted by tracespace; the plotted geometry is compared with
+  the board document itself: each pad's plotted extent against its footprint pad (size, rotation, position), no stray
+  flashes, each trace's ends and width, vias, the board outline, soldermask openings, every drill hit and diameter
+  against its pad or via, non-plated holes, units and the set of files.
+- **Result: 123/123 checks pass.** Largest geometric difference 3.6e-15 mm (floating-point rounding; the format's
+  resolution is 1e-6 mm in Gerber and 1e-4 mm in Excellon).
+- **Notices that are not defects** (counted, not failed): tracespace's parser predates Gerber X2 and skips the
+  `%TF`/`%TA`/`%TD` attribute blocks, which the specification allows; the Excellon `T0` (unload tool) before `M30` is
+  standard and KiCad writes it too; the drill files declare no zero suppression because every coordinate carries a
+  decimal point (KiCad's decimal format does the same; a `; FORMAT={-:-/ absolute / metric / decimal}` line was
+  added in Phase 14 to match KiCad's header).
+- **Fixed during this check:** two footprints stored KiCad's rounded corner ratio (0.113636, 0.096154), which made the
+  rounded-rectangle pads' corner radius 0.2500005 mm and wrote apertures as `2.099999`. They now keep the 0.25 mm radius
+  exactly. Pad outer extents were already exact.
+
+| Board | File | Check | Result | Detail |
+|---|---|---|---|---|
+| pcb-led-resistor | (set) | file completeness | pass | F_Cu.gbr, B_Cu.gbr, F_Mask.gbr, B_Mask.gbr, F_SilkS.gbr, Edge_Cuts.gbr, PTH.drl, NPTH.drl |
+| pcb-led-resistor | F_Cu.gbr | pads (6) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pcb-led-resistor | F_Cu.gbr | traces (3) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 3 |
+| pcb-led-resistor | B_Cu.gbr | pads (6) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pcb-led-resistor | B_Cu.gbr | traces (3) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 3 |
+| pcb-led-resistor | F_Mask.gbr | pads (6) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pcb-led-resistor | B_Mask.gbr | pads (6) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pcb-led-resistor | Edge_Cuts.gbr | outline closed and equal to the board | pass | 4 edges; extent error 0.0e+0 mm; board 45.000 × 24.000 mm |
+| pcb-led-resistor | PTH.drl | drill hits (6) at pad centres with pad drill sizes | pass | largest error 0.0e+0 mm; missing 0; plotted 6 |
+| pcb-led-resistor | NPTH.drl | drill hits (2) at pad centres with pad drill sizes | pass | largest error 0.0e+0 mm; missing 0; plotted 2 |
+| pcb-divider | (set) | file completeness | pass | F_Cu.gbr, B_Cu.gbr, F_Mask.gbr, B_Mask.gbr, F_SilkS.gbr, Edge_Cuts.gbr, PTH.drl |
+| pcb-divider | F_Cu.gbr | pads (6) at footprint size and position | pass | largest extent error 3.6e-15 mm; missing none; stray flashes 0 |
+| pcb-divider | F_Cu.gbr | traces (5) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 5 |
+| pcb-divider | B_Cu.gbr | pads (6) at footprint size and position | pass | largest extent error 3.6e-15 mm; missing none; stray flashes 0 |
+| pcb-divider | B_Cu.gbr | traces (0) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 0 |
+| pcb-divider | F_Mask.gbr | pads (6) at footprint size and position | pass | largest extent error 3.6e-15 mm; missing none; stray flashes 0 |
+| pcb-divider | B_Mask.gbr | pads (6) at footprint size and position | pass | largest extent error 3.6e-15 mm; missing none; stray flashes 0 |
+| pcb-divider | Edge_Cuts.gbr | outline closed and equal to the board | pass | 4 edges; extent error 0.0e+0 mm; board 45.000 × 22.000 mm |
+| pcb-divider | PTH.drl | drill hits (6) at pad centres with pad drill sizes | pass | largest error 3.6e-15 mm; missing 0; plotted 6 |
+| pcb-rc-lowpass | (set) | file completeness | pass | F_Cu.gbr, B_Cu.gbr, F_Mask.gbr, B_Mask.gbr, F_SilkS.gbr, Edge_Cuts.gbr, PTH.drl |
+| pcb-rc-lowpass | F_Cu.gbr | pads (6) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pcb-rc-lowpass | F_Cu.gbr | traces (5) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 5 |
+| pcb-rc-lowpass | B_Cu.gbr | pads (6) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pcb-rc-lowpass | B_Cu.gbr | traces (0) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 0 |
+| pcb-rc-lowpass | F_Mask.gbr | pads (6) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pcb-rc-lowpass | B_Mask.gbr | pads (6) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pcb-rc-lowpass | Edge_Cuts.gbr | outline closed and equal to the board | pass | 4 edges; extent error 0.0e+0 mm; board 45.000 × 22.000 mm |
+| pcb-rc-lowpass | PTH.drl | drill hits (6) at pad centres with pad drill sizes | pass | largest error 0.0e+0 mm; missing 0; plotted 6 |
+| pcb-npn-led-switch | (set) | file completeness | pass | F_Cu.gbr, B_Cu.gbr, F_Mask.gbr, B_Mask.gbr, F_SilkS.gbr, Edge_Cuts.gbr, PTH.drl |
+| pcb-npn-led-switch | F_Cu.gbr | pads (15) at footprint size and position | pass | largest extent error 8.9e-16 mm; missing none; stray flashes 0 |
+| pcb-npn-led-switch | F_Cu.gbr | traces (12) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 12 |
+| pcb-npn-led-switch | B_Cu.gbr | pads (15) at footprint size and position | pass | largest extent error 8.9e-16 mm; missing none; stray flashes 0 |
+| pcb-npn-led-switch | B_Cu.gbr | traces (3) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 3 |
+| pcb-npn-led-switch | F_Mask.gbr | pads (15) at footprint size and position | pass | largest extent error 8.9e-16 mm; missing none; stray flashes 0 |
+| pcb-npn-led-switch | B_Mask.gbr | pads (15) at footprint size and position | pass | largest extent error 8.9e-16 mm; missing none; stray flashes 0 |
+| pcb-npn-led-switch | Edge_Cuts.gbr | outline closed and equal to the board | pass | 4 edges; extent error 0.0e+0 mm; board 58.000 × 38.000 mm |
+| pcb-npn-led-switch | PTH.drl | drill hits (15) at pad centres with pad drill sizes | pass | largest error 8.9e-16 mm; missing 0; plotted 15 |
+| pcb-divider + 2 vias | (set) | file completeness | pass | F_Cu.gbr, B_Cu.gbr, F_Mask.gbr, B_Mask.gbr, F_SilkS.gbr, Edge_Cuts.gbr, PTH.drl |
+| pcb-divider + 2 vias | F_Cu.gbr | pads (6 + 2 vias) at footprint size and position | pass | largest extent error 3.6e-15 mm; missing none; stray flashes 0 |
+| pcb-divider + 2 vias | F_Cu.gbr | traces (5) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 5 |
+| pcb-divider + 2 vias | B_Cu.gbr | pads (6 + 2 vias) at footprint size and position | pass | largest extent error 3.6e-15 mm; missing none; stray flashes 0 |
+| pcb-divider + 2 vias | B_Cu.gbr | traces (0) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 0 |
+| pcb-divider + 2 vias | F_Mask.gbr | pads (6) at footprint size and position | pass | largest extent error 3.6e-15 mm; missing none; stray flashes 0 |
+| pcb-divider + 2 vias | B_Mask.gbr | pads (6) at footprint size and position | pass | largest extent error 3.6e-15 mm; missing none; stray flashes 0 |
+| pcb-divider + 2 vias | Edge_Cuts.gbr | outline closed and equal to the board | pass | 4 edges; extent error 0.0e+0 mm; board 45.000 × 22.000 mm |
+| pcb-divider + 2 vias | PTH.drl | drill hits (8) at pad centres with pad drill sizes | pass | largest error 3.6e-15 mm; missing 0; plotted 8 |
+
+### What this does and does not show
+
+It shows that the files are well-formed enough for an independent reader to reconstruct the same copper, mask, outline
+and drill geometry NEXUS holds, at the right units and positions. It does **not** show that a board is fit to
+manufacture: there was no fabricator CAM/DFM review, no check in KiCad GerbView or gerbv, and no inspection of
+annular ring, acid traps, silkscreen over pads, minimum drill or mask sliver against a real fab's capabilities. Vias
+are tented (no mask opening). Mask openings equal the pad size (zero expansion); most fabs apply their own.
+**The exports stay labelled experimental. Inspect them in a CAM viewer and get the fabricator's DFM report before
+ordering boards.**

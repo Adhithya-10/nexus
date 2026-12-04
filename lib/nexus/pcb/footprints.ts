@@ -198,14 +198,14 @@ function axialDiode(kind: "DO-35" | "DO-41"): FootprintDef {
     name: `Axial diode ${kind}, ${pitch.toFixed(2)} mm pitch`,
     package: kind,
     mount: "tht",
-    pads: [tht("1", 0, 0, "roundrect", pad, drill, { rratio: d35 ? 0.15625 : 0.113636 }), tht("2", pitch, 0, "circle", pad, drill)],
+    pads: [tht("1", 0, 0, "roundrect", pad, drill, { rratio: 0.25 / pad }), tht("2", pitch, 0, "circle", pad, drill)],
     silk: [...rectSilk(body), { kind: "line", a: [band, body.y0], b: [band, body.y1] }],
     body,
     orientation: "Polarised: pad 1 (square) is the cathode K, on the banded end of the body.",
     reference: d35
       ? `${KICAD}: D_DO-35_SOD27_P7.62mm_Horizontal (pads 1.6 mm, drill 0.8 mm; body 4 × Ø2 mm; pad 1 = cathode)`
       : `${KICAD}: D_DO-41_SOD81_P10.16mm_Horizontal (pads 2.2 mm, drill 1.1 mm; body 5.2 × Ø2.7 mm; pad 1 = cathode)`,
-    verified: `Pads copied from the KiCad footprint (pad-1 corner radius 0.25 mm: rratio ${d35 ? "0.15625" : "0.113636"}). Pad 1 = cathode is the KiCad diode convention (symbol pin 1 = K).`,
+    verified: `Pads copied from the KiCad footprint (pad-1 corner radius 0.25 mm; KiCad stores the ratio rounded to 6 digits, NEXUS keeps 0.25 mm / pad size exactly). Pad 1 = cathode is the KiCad diode convention (symbol pin 1 = K).`,
   });
 }
 
@@ -288,7 +288,7 @@ function header(n: number): FootprintDef {
 
 function terminal(n: 2 | 3): FootprintDef {
   const pads: FootprintPad[] = [];
-  for (let i = 0; i < n; i++) pads.push(i === 0 ? tht("1", 0, 0, "roundrect", 2.6, 1.3, { rratio: 0.096154 }) : tht(String(i + 1), i * 5.08, 0, "circle", 2.6, 1.3));
+  for (let i = 0; i < n; i++) pads.push(i === 0 ? tht("1", 0, 0, "roundrect", 2.6, 1.3, { rratio: 0.25 / 2.6 }) : tht(String(i + 1), i * 5.08, 0, "circle", 2.6, 1.3));
   const body: Box = { x0: -2.54, y0: -5.2, x1: (n - 1) * 5.08 + 2.54, y1: 4.6 };
   return def({
     id: `TerminalBlock_MKDS-1,5-${n}-5.08`,
