@@ -467,13 +467,14 @@ describe("sources, superposition and small-signal devices", () => {
 
 describe("diagnostics (same semantics as DC)", () => {
   test("unsupported part: E-UNSUPPORTED and no values", () => {
+    // Transistors have an AC model since the Cycle 3 completion pass; the 555 timer has none.
     const c = rcLowPass().add("Q1", "npn").add("U1", "ne555");
     const r = solveAc(c.doc, point(100));
     noValues(r);
     const d = r.diagnostics.find((x) => x.code === "E-UNSUPPORTED")!;
     assert.ok(d);
-    assert.match(d.message, /Q1.*U1.*no AC/);
-    assert.deepEqual([...d.parts].sort(), [c.id("Q1"), c.id("U1")].sort());
+    assert.match(d.message, /U1.*no AC/);
+    assert.deepEqual([...d.parts], [c.id("U1")]);
   });
 
   test("no ground: E-NOGND and no values", () => {

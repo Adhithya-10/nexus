@@ -380,11 +380,13 @@ describe("guards and diagnostics", () => {
     assert.ok(solveTransient(doc(), { tStop: 0.2, tStep: 1e-6, method: "be", initial: "zero" }).complete, "exactly 200 000 points is allowed");
   });
 
-  test("transistors and ICs are rejected explicitly; missing ground too", () => {
+  test("ICs are rejected explicitly (transistors have a model since the Cycle 3 completion pass); missing ground too", () => {
     const c = rc().add("Q1", "npn").add("U1", "ne555");
     const r = solveTransient(c.doc, ok);
     assert.ok(codes(r).includes("E-TRAN-UNSUPPORTED"));
-    assert.match(r.diagnostics.find((d) => d.code === "E-TRAN-UNSUPPORTED")!.message, /Q1.*U1/);
+    const msg = r.diagnostics.find((d) => d.code === "E-TRAN-UNSUPPORTED")!.message;
+    assert.match(msg, /U1/);
+    assert.doesNotMatch(msg, /Q1/);
     assert.equal(r.time.length, 0);
     const ng = circuit().add("V1", "vsource").add("R1", "resistor").w("V1.pos", "R1.1").w("R1.2", "V1.neg");
     assert.ok(codes(solveTransient(ng.doc, ok)).includes("E-NOGND"));

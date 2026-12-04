@@ -165,7 +165,7 @@ function SimulateWorkspace() {
           {analysis
             ? analysis.id === "digital"
               ? "Honest scope: ideal gates with integer tick delays; no analog behaviour, propagation spread or mixed-signal coupling."
-              : "Honest scope: results are solved from the circuit's equations with the models listed in each panel. Transistors, ICs and boards are DC-only (AC and transient reject them with a diagnostic); diodes have no junction capacitance. Nothing is shown when the solver reports an error."
+              : "Honest scope: results are solved from the circuit's equations with the models listed in each panel. Transistors are linearised at the DC operating point in AC and run quasi-statically in transient (no junction or gate capacitance); ICs and boards have no circuit model and are rejected with a diagnostic; diodes have no junction capacitance. Nothing is shown when the solver reports an error."
             : "Honest scope: these instruments show generated signals and ideal educational models, computed sample by sample. They do not measure a circuit; circuit waveforms are in the Transient mode, badged Circuit simulation."}
         </p>
       </WorkspaceBody>

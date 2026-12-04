@@ -111,7 +111,18 @@ function AcAnalysis({ doc, template, name }: { doc: CircuitDoc; template: string
         ) : (
           !sweepErr && cfg.source && <p className="m-0 text-[13px] text-[var(--muted)]">{hasErrors ? "No plot: the analysis reported errors." : cfg.out === cfg.ref ? "Output and reference are the same net." : "No data to plot."}</p>
         )}
-        <p className="m-0 font-[family-name:var(--font-mono)] text-[11px] text-[var(--muted)]">Circuit simulation (AC small-signal, complex MNA). Diodes linearised at their DC operating point; no junction capacitance.</p>
+        {result?.ok && result.transistors.length > 0 && (
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 font-[family-name:var(--font-mono)] text-[11.5px] text-[var(--fg)]">
+            {result.transistors.map((q) => (
+              <li key={q.id}>
+                {q.ref} · {q.region} · g<sub>m</sub> = {fmt(Math.abs(q.gm), "S", 4)}
+                {q.gin > 0 ? <> · r<sub>π</sub> = {fmt(1 / q.gin, "Ω", 4)}</> : null}
+                {q.gout > 0 ? <> · r<sub>o</sub> = {fmt(1 / q.gout, "Ω", 4)}</> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="m-0 font-[family-name:var(--font-mono)] text-[11px] text-[var(--muted)]">Circuit simulation (AC small-signal, complex MNA). Diodes and transistors are linearised at their DC operating point (hybrid-π conductances); no junction, diffusion or gate capacitance, so device gain does not roll off with frequency.</p>
       </Panel>
     </>
   );

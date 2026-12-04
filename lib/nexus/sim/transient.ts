@@ -15,6 +15,11 @@
 //   switch: closed = 0 V branch (v = 0), open = branch row i = 0. State changes only at switch events.
 //   diode / LED: the same Shockley equations and SPICE pnjlim junction limiting as the DC solver (sim/dc.ts), solved
 //       by Newton–Raphson at every time point (at most `maxNewton` iterations, default 50).
+//   BJT (NPN/PNP) and MOSFET (N/P): the DC solver's large-signal equations (sim/devices.ts: transport Ebers–Moll with
+//       Early effect; level-1 square law with λ), stamped from their terminal Jacobian at every Newton iteration, with
+//       the DC solver's pnjlim (BJT junctions) and fetlim/limvds (MOSFET) limiting. These are QUASI-STATIC: the models
+//       have no junction, diffusion or gate capacitance, so a transistor responds instantly and switching speed comes
+//       only from the circuit's own R, C and L (no storage time, no Miller plateau).
 //   A conductance gshunt = 1e-12 S from every node to ground keeps nodes that are momentarily isolated (behind an open
 //   switch, between two capacitors at t = 0) defined, as SPICE's rshunt does; it changes results by ~1e-12 relative.
 //
@@ -51,14 +56,15 @@
 //   Neither has local-truncation-error step control, so tStep must resolve the fastest time constant (h ≤ τ/20 for
 //   ~1e-3 accuracy with trap). Stiff circuits with trap can show bounded ringing in currents if tStep ≫ τ.
 //
-// Unsupported in transient: transistors, ICs, boards and anything not listed above (explicit diagnostic). Diode
-// junction/diffusion capacitance, reverse recovery and breakdown are not modelled.
+// Unsupported in transient: ICs, boards and anything not listed above (explicit diagnostic). Diode and transistor
+// junction/diffusion/gate capacitance, reverse recovery, breakdown and temperature are not modelled.
 
 import type { CircuitDoc, Part } from "../circuit/model.ts";
 import { buildNetlist } from "../circuit/nets.ts";
-import { diodeModelOf, numParam, paramOf, partParamErrors, specOf, VT_27C, type DiodeModel } from "../circuit/parts.ts";
+import { bjtParamsOf, diodeModelOf, mosParamsOf, numParam, paramOf, partParamErrors, specOf, VT_27C, type DiodeModel } from "../circuit/parts.ts";
 import type { SampledSignal } from "../models.ts";
 import { electricalKey, pnjlim, solveDc, type Diagnostic } from "./dc.ts";
+import { bjtCurrents, bjtFrame, bjtLinearize, junctionVcrit, mosCurrents, mosFrame, mosLimit, mosLinearize, type BjtParams, type MosParams, type TerminalLinearization } from "./devices.ts";
 import { PIVOT_RTOL } from "./linalg.ts";
 
 // ---------- Public types ----------
@@ -165,7 +171,7 @@ export const TRAN_DEFAULTS = {
 } as const;
 
 /** Part kinds with a transient model. Everything else is rejected with E-TRAN-UNSUPPORTED. */
-export const TRAN_SUPPORTED: ReadonlySet<string> = new Set(["resistor", "pot", "capacitor", "inductor", "vsource", "isource", "ground", "label", "led", "diode", "switch"]);
+export const TRAN_SUPPORTED: ReadonlySet<string> = new Set(["resistor", "pot", "capacitor", "inductor", "vsource", "isource", "ground", "label", "led", "diode", "switch", "npn", "pnp", "nmos", "pmos"]);
 
 const SHORT_OHMS = 1e-6; // as in dc.ts: a pot section below this is an ideal short
 
@@ -420,7 +426,9 @@ type EL = { t: "L"; a: number; b: number; k: number; owner: string; l: number; i
 type ES = { t: "S"; a: number; b: number; k: number; owner: string; closed: boolean };
 type EZ = { t: "Z"; a: number; b: number; k: number; owner: string; sec: string };
 type ED = { t: "D"; a: number; c: number; owner: string; m: DiodeModel; j: number };
-type El = ER | EV | EI | EC | EL | ES | EZ | ED;
+/** Transistor: nodes in pin order (C, B, E or D, G, S); state q, q+1 = (v_BE, v_BC) or (v_GS, v_DS) in the N frame. */
+type EQ = { t: "Q"; nodes: [number, number, number]; owner: string; bjt?: BjtParams; mos?: MosParams; q: number };
+type El = ER | EV | EI | EC | EL | ES | EZ | ED | EQ;
 
 type Mode = { readonly kind: "step"; readonly h: number; readonly method: "be" | "trap" } | { readonly kind: "ic" };
 
@@ -507,7 +515,7 @@ export function solveTransient(doc: CircuitDoc, config: TranConfig, opts: TranOp
   if (unsupported.length)
     err(
       "E-TRAN-UNSUPPORTED",
-      `${unsupported.map((p) => `${p.ref} (${specOf(p.kind)?.name ?? p.kind})`).join(", ")} ${unsupported.length === 1 ? "has" : "have"} no transient model. Transient analysis supports resistors, potentiometers, capacitors, inductors, sources, switches, diodes and LEDs; NEXUS does not substitute an approximate model.`,
+      `${unsupported.map((p) => `${p.ref} (${specOf(p.kind)?.name ?? p.kind})`).join(", ")} ${unsupported.length === 1 ? "has" : "have"} no transient model. Transient analysis supports resistors, potentiometers, capacitors, inductors, sources, switches, diodes, LEDs and BJT/MOSFET transistors; NEXUS does not substitute an approximate model.`,
       unsupported.map((p) => p.id),
     );
   for (const p of doc.parts) if (TRAN_SUPPORTED.has(p.kind)) for (const m of partParamErrors(p)) err("E-PARAM", m, [p.id]);
@@ -529,6 +537,7 @@ export function solveTransient(doc: CircuitDoc, config: TranConfig, opts: TranOp
   const els: El[] = [];
   let m = 0;
   let nd = 0;
+  let nq = 0;
   const waves = config.sources ?? {};
   for (const p of doc.parts) {
     const n = (pin: string) => pinNode(p.id, pin);
@@ -576,6 +585,14 @@ export function solveTransient(doc: CircuitDoc, config: TranConfig, opts: TranOp
         } else els.push({ t: "D", a, c, owner: p.id, m: dm, j: nd++ });
         break;
       }
+      case "npn":
+      case "pnp":
+        els.push({ t: "Q", nodes: [n("collector"), n("base"), n("emitter")], owner: p.id, bjt: bjtParamsOf(p)!, q: (nq += 2) - 2 });
+        break;
+      case "nmos":
+      case "pmos":
+        els.push({ t: "Q", nodes: [n("drain"), n("gate"), n("source")], owner: p.id, mos: mosParamsOf(p)!, q: (nq += 2) - 2 });
+        break;
       default:
         break; // ground, label: connectivity only
     }
@@ -589,6 +606,7 @@ export function solveTransient(doc: CircuitDoc, config: TranConfig, opts: TranOp
   const inds = els.filter((e): e is EL => e.t === "L");
   const sws = els.filter((e): e is ES => e.t === "S");
   const diodes = els.filter((e): e is ED => e.t === "D");
+  const qs = els.filter((e): e is EQ => e.t === "Q");
   const vsrcs = els.filter((e): e is EV => e.t === "V");
   const isrcs = els.filter((e): e is EI => e.t === "I");
   const ownerOf = new Map(doc.parts.map((p) => [p.id, p]));
@@ -667,6 +685,11 @@ export function solveTransient(doc: CircuitDoc, config: TranConfig, opts: TranOp
       const d = own.find((e): e is ED => e.t === "D")!;
       f = (x) => diodeIG(d.m, V(x, d.a) - V(x, d.c), TRAN_DEFAULTS.gmin)[0];
     }
+    if (first.t === "Q") {
+      // Current INTO the collector / drain (the DC solver's first-terminal convention).
+      const [c, g, e] = first.nodes;
+      f = first.bjt ? (x) => bjtCurrents(first.bjt!, V(x, c), V(x, g), V(x, e), TRAN_DEFAULTS.gmin).ic : (x) => mosCurrents(first.mos!, V(x, c), V(x, g), V(x, e), TRAN_DEFAULTS.gmin).id;
+    }
     if (f) recParts.push({ ref: p.ref, kind: p.kind, f });
   }
   const nOut = grid.length;
@@ -685,9 +708,37 @@ export function solveTransient(doc: CircuitDoc, config: TranConfig, opts: TranOp
   const b = new Float64Array(size);
   let swVersion = 0;
   let cache: { key: string; lu: Lu } | null = null;
-  const linear = diodes.length === 0;
+  const linear = diodes.length === 0 && qs.length === 0;
 
-  const assemble = (mode: Mode, t: number, side: Side, vd: Float64Array) => {
+  const qLin = (el: EQ, sq: Float64Array): { lin: TerminalLinearization; v0: number[] } => {
+    const a = sq[el.q];
+    const c = sq[el.q + 1];
+    if (el.bjt) {
+      const p = el.bjt.polarity;
+      return { lin: bjtLinearize(el.bjt, a, c, TRAN_DEFAULTS.gmin), v0: [p * (a - c), p * a, 0] };
+    }
+    const p = el.mos!.polarity;
+    return { lin: mosLinearize(el.mos!, a, c, TRAN_DEFAULTS.gmin), v0: [p * c, p * a, 0] };
+  };
+  /** N-frame device state implied by a solution vector. */
+  const qState = (x: Float64Array) => {
+    const sq = new Float64Array(nq);
+    for (const el of qs) {
+      const [v0, v1, v2] = el.nodes.map((nd) => V(x, nd));
+      if (el.bjt) {
+        const f = bjtFrame(el.bjt, v0, v1, v2);
+        sq[el.q] = f.vbe;
+        sq[el.q + 1] = f.vbc;
+      } else {
+        const f = mosFrame(el.mos!, v0, v1, v2);
+        sq[el.q] = f.vgs;
+        sq[el.q + 1] = f.vds;
+      }
+    }
+    return sq;
+  };
+
+  const assemble = (mode: Mode, t: number, side: Side, vd: Float64Array, sq: Float64Array) => {
     for (const r of A) r.fill(0);
     b.fill(0);
     const G = (a: number, c: number, g: number) => {
@@ -788,6 +839,23 @@ export function solveTransient(doc: CircuitDoc, config: TranConfig, opts: TranOp
           J(el.a, el.c, id - gd * v0);
           break;
         }
+        case "Q": {
+          // Norton companion of the terminal linearisation, as in sim/dc.ts.
+          const { lin, v0 } = qLin(el, sq);
+          for (let k = 0; k < 3; k++) {
+            const r = row(el.nodes[k]);
+            if (r < 0) continue;
+            let ieq = lin.i[k];
+            for (let l = 0; l < 3; l++) {
+              const g = lin.g[k][l];
+              ieq -= g * v0[l];
+              const c = row(el.nodes[l]);
+              if (c >= 0) A[r][c] += g;
+            }
+            b[r] -= ieq;
+          }
+          break;
+        }
       }
     }
   };
@@ -796,10 +864,11 @@ export function solveTransient(doc: CircuitDoc, config: TranConfig, opts: TranOp
   const solvePoint = (mode: Mode, t: number, side: Side, x0: Float64Array): Run => {
     let x: Float64Array = Float64Array.from(x0);
     let vd = Float64Array.from(diodes, (d) => V(x, d.a) - V(x, d.c));
+    let sq = qState(x);
     const mkey = `${mode.kind === "ic" ? "ic" : `${mode.method}:${mode.h}`}|${swVersion}`;
     for (let it = 1; it <= maxNewton; it++) {
       st.newtonIterations++;
-      assemble(mode, t, side, vd);
+      assemble(mode, t, side, vd, sq);
       let lu: Lu;
       if (linear && cache && cache.key === mkey) lu = cache.lu;
       else {
@@ -821,6 +890,28 @@ export function solveTransient(doc: CircuitDoc, config: TranConfig, opts: TranOp
         if (next[d.j] !== raw) limited = true;
       }
       vd = next;
+      if (qs.length) {
+        const raw = qState(s);
+        const nq2 = Float64Array.from(raw);
+        const set = (i: number, v: number) => {
+          if (Math.abs(v - raw[i]) > 1e-12 * (1 + Math.abs(raw[i]))) {
+            nq2[i] = v;
+            limited = true;
+          }
+        };
+        for (const el of qs) {
+          if (el.bjt) {
+            const vc = junctionVcrit(el.bjt.is, el.bjt.vt);
+            set(el.q, pnjlim(raw[el.q], sq[el.q], el.bjt.vt, vc));
+            set(el.q + 1, pnjlim(raw[el.q + 1], sq[el.q + 1], el.bjt.vt, vc));
+          } else {
+            const l = mosLimit(el.mos!, raw[el.q], raw[el.q + 1], sq[el.q], sq[el.q + 1]);
+            set(el.q, l.vgs);
+            set(el.q + 1, l.vds);
+          }
+        }
+        sq = nq2;
+      }
       let conv = !limited && it > 1;
       if (conv)
         for (let i = 0; i < size && conv; i++) {
@@ -886,7 +977,7 @@ export function solveTransient(doc: CircuitDoc, config: TranConfig, opts: TranOp
       err(
         "E-TRAN-NOCONV",
         `Newton–Raphson did not converge at t = ${fmtT(t)} even with the step reduced to ${fmtT(tStep * TRAN_DEFAULTS.minStepFactor)}. The traces stop there; they are not extrapolated.`,
-        diodes.map((d) => d.owner),
+        [...diodes.map((d) => d.owner), ...qs.map((q) => q.owner)],
       );
   };
 

@@ -29,8 +29,16 @@
 // using the same Is, n, Rs, Vt (27 °C) and gmin as the DC solver, so AC and DC agree on the device. A DC failure, or a
 // diode whose DC bias is undefined (floating at DC), stops the analysis with a diagnostic: no bias is guessed.
 //
-// Unsupported. Any part kind without an AC model here (transistors, ICs, boards, unknown kinds) stops the analysis
-// with E-UNSUPPORTED and no values: NEXUS does not substitute an approximate small-signal model.
+// Transistors (NPN/PNP, N/P-MOSFET) are linearised at the same DC operating point: the 3×3 terminal Jacobian
+// g[k][l] = ∂I_k/∂V_l of exactly the DC solver's large-signal equations (sim/devices.ts, with its gmin) is stamped as a
+// real conductance block. For a BJT in forward-active operation that block is the low-frequency hybrid-π model
+// (g_m = I_C/V_t, g_π = g_m/β, g_o = I_C/(V_AF + V_CB)); for a MOSFET in saturation g_m = β·V_ov(1 + λV_DS),
+// g_ds = λ·I_D/(1 + λV_DS), no gate conductance. There is NO junction, diffusion or gate capacitance (the DC models
+// have none), so a transistor stage has a flat response with frequency: roll-off comes only from the circuit's own C
+// and L. Reported per device in `transistors` (g_m, input and output conductances).
+//
+// Unsupported. Any part kind without an AC model here (ICs, boards, unknown kinds) stops the analysis with
+// E-UNSUPPORTED and no values: NEXUS does not substitute an approximate small-signal model.
 //
 // Diagnostics follow dc.ts (same Diagnostic type and the same codes for the same situations): E-EMPTY, E-UNSUPPORTED,
 // E-PARAM, E-NOGND, E-VSHORT, E-VLOOP, E-VCONFLICT, E-ICUT, W-FLOAT, E-SINGULAR, plus AC-specific E-AC-SWEEP,
@@ -40,8 +48,9 @@
 
 import type { CircuitDoc } from "../circuit/model.ts";
 import { buildNetlist, type NetInfo } from "../circuit/nets.ts";
-import { diodeModelOf, numParam, paramOf, partParamErrors, specOf, VT_27C, type DiodeModel } from "../circuit/parts.ts";
+import { bjtParamsOf, diodeModelOf, mosParamsOf, numParam, paramOf, partParamErrors, specOf, VT_27C, type DiodeModel } from "../circuit/parts.ts";
 import { DEFAULTS, electricalKey, SHORT_OHMS, solveDc, type Diagnostic } from "./dc.ts";
+import { bjtFrame, bjtLinearize, bjtRegion, mosFrame, mosLinearize, mosRegion } from "./devices.ts";
 import {
   cabs,
   cadd,
@@ -153,6 +162,26 @@ export type SmallSignalDiode = {
   readonly rs: number;
 };
 
+/** A transistor's small-signal model at the DC operating point (conductances in S, terminal order of its pins). */
+export type SmallSignalTransistor = {
+  readonly id: string;
+  readonly ref: string;
+  readonly kind: "npn" | "pnp" | "nmos" | "pmos";
+  readonly region: string;
+  /** Terminal names in matrix order: collector, base, emitter or drain, gate, source. */
+  readonly terminals: ReadonlyArray<string>;
+  /** DC terminal voltages at the operating point, V. */
+  readonly vdc: ReadonlyArray<number>;
+  /** g[k][l] = ∂I_k/∂V_l, current INTO terminal k. */
+  readonly g: ReadonlyArray<ReadonlyArray<number>>;
+  /** Transconductance ∂I_out/∂V_in with the common terminal held: ∂I_C/∂V_BE or ∂I_D/∂V_GS, S (polarity-signed). */
+  readonly gm: number;
+  /** Input conductance ∂I_B/∂V_BE (g_π, BJT) or 0 (MOSFET gate), S. */
+  readonly gin: number;
+  /** Output conductance ∂I_C/∂V_CE or ∂I_D/∂V_DS (g_o, g_ds), S. */
+  readonly gout: number;
+};
+
 export type AcProbeResult = { readonly label: string; readonly probe: AcProbe; readonly values: ReadonlyArray<Complex | null> };
 
 export type AcStats = { readonly unknowns: number; readonly points: number; readonly maxResidual: number };
@@ -167,13 +196,20 @@ export type AcOk = {
   readonly sources: ReadonlyArray<AcSourceInfo>;
   readonly probes: ReadonlyArray<AcProbeResult>;
   readonly smallSignal: ReadonlyArray<SmallSignalDiode>;
+  readonly transistors: ReadonlyArray<SmallSignalTransistor>;
   readonly diagnostics: ReadonlyArray<Diagnostic>;
   readonly stats: AcStats;
 };
 export type AcResult = AcOk | { readonly ok: false; readonly key: string; readonly diagnostics: ReadonlyArray<Diagnostic> };
 
 /** Part kinds with an AC model. Everything else is rejected with E-UNSUPPORTED. */
-export const AC_SUPPORTED_KINDS: ReadonlySet<string> = new Set(["resistor", "pot", "capacitor", "inductor", "vsource", "isource", "switch", "diode", "led", "ground", "label"]);
+export const AC_SUPPORTED_KINDS: ReadonlySet<string> = new Set(["resistor", "pot", "capacitor", "inductor", "vsource", "isource", "switch", "diode", "led", "npn", "pnp", "nmos", "pmos", "ground", "label"]);
+const TRANSISTOR_PINS: Readonly<Record<string, readonly [string, string, string]>> = {
+  npn: ["collector", "base", "emitter"],
+  pnp: ["collector", "base", "emitter"],
+  nmos: ["drain", "gate", "source"],
+  pmos: ["drain", "gate", "source"],
+};
 
 // ---------- Sweep ----------
 
@@ -363,7 +399,8 @@ export function solveAc(doc: CircuitDoc, config: AcConfig): AcResult {
 
   // 3. Operating point of the nonlinear parts (diodes and LEDs) from the DC solver.
   const smallSignal = new Map<string, SmallSignalDiode>();
-  const nonlinear = doc.parts.filter((p) => p.kind === "diode" || p.kind === "led");
+  const smallQ = new Map<string, SmallSignalTransistor>();
+  const nonlinear = doc.parts.filter((p) => p.kind === "diode" || p.kind === "led" || p.kind in TRANSISTOR_PINS);
   if (nonlinear.length) {
     const op = solveDc(doc);
     if (!op.ok) {
@@ -371,13 +408,38 @@ export function solveAc(doc: CircuitDoc, config: AcConfig): AcResult {
       diags.push({
         severity: "error",
         code: "E-AC-OP",
-        message: `AC analysis linearises diodes and LEDs at the DC operating point, and that could not be found: ${why.join(" ")}`,
+        message: `AC analysis linearises diodes, LEDs and transistors at the DC operating point, and that could not be found: ${why.join(" ")}`,
         parts: nonlinear.map((p) => p.id),
       });
       return fail();
     }
     for (const p of nonlinear) {
       const r = op.parts.find((x) => x.id === p.id);
+      const pins = TRANSISTOR_PINS[p.kind];
+      if (pins) {
+        const vdc = pins.map((pin) => r?.terminals.find((t) => t.pin === pin)?.v ?? null);
+        if (!r || vdc.some((v) => v === null)) {
+          diags.push({ severity: "error", code: "E-AC-OP", message: `${p.ref} has no defined DC operating point (a terminal has no DC path), so its small-signal model is unknown. Give it a DC bias path.`, parts: [p.id] });
+          continue;
+        }
+        const [v0, v1, v2] = vdc as number[];
+        let g: number[][];
+        let region: string;
+        if (p.kind === "npn" || p.kind === "pnp") {
+          const m = bjtParamsOf(p)!;
+          const f = bjtFrame(m, v0, v1, v2);
+          g = bjtLinearize(m, f.vbe, f.vbc, DEFAULTS.gmin).g.map((row) => [...row]);
+          region = bjtRegion(m, f.vbe, f.vbc);
+        } else {
+          const m = mosParamsOf(p)!;
+          const f = mosFrame(m, v0, v1, v2);
+          g = mosLinearize(m, f.vgs, f.vds, DEFAULTS.gmin).g.map((row) => [...row]);
+          region = mosRegion(m, f.vgs, f.vds);
+        }
+        // Common-terminal (emitter/source) parameters: drive terminal 1 with terminal 2 held.
+        smallQ.set(p.id, { id: p.id, ref: p.ref, kind: p.kind as SmallSignalTransistor["kind"], region, terminals: pins, vdc: vdc as number[], g, gm: g[0][1], gin: g[1][1], gout: g[0][0] });
+        continue;
+      }
       const m = diodeModelOf(p)!;
       if (!r || r.v === null || r.i === null) {
         diags.push({
@@ -412,6 +474,8 @@ export function solveAc(doc: CircuitDoc, config: AcConfig): AcResult {
     else els.push({ t: "R", a, b, g: 1 / r, owner, sec });
   };
   const internal = new Map<string, number>();
+  const blocks: Array<{ nodes: number[]; g: number[][]; owner: string }> = [];
+  for (const q of smallQ.values()) blocks.push({ nodes: q.terminals.map((pin) => pinNode(q.id, pin)), g: q.g.map((r) => [...r]), owner: q.id });
   for (const p of doc.parts) {
     const n = (pin: string) => pinNode(p.id, pin);
     switch (p.kind) {
@@ -519,6 +583,10 @@ export function solveAc(doc: CircuitDoc, config: AcConfig): AcResult {
   //    conduct; current sources and open switches do not.
   const cuf = simpleUF(N);
   for (const el of els) if (el.t !== "I" && !(el.t === "V" && skipped.has(el))) cuf.union(el.a, el.b);
+  // A transistor conducts between two terminals when each one's current depends on the other's voltage (a MOSFET's
+  // gate draws nothing, so it connects to nothing through the device).
+  for (const b of blocks)
+    for (let k = 0; k < 3; k++) for (let l = k + 1; l < 3; l++) if (b.g[k][l] !== 0 && b.g[l][k] !== 0) cuf.union(b.nodes[k], b.nodes[l]);
   const groundRoot = cuf.find(0);
   const injection = new Map<number, { re: number; im: number; parts: Set<string> }>();
   for (const el of els) {
@@ -555,6 +623,7 @@ export function solveAc(doc: CircuitDoc, config: AcConfig): AcResult {
     const nets = [...floating].map((i) => names[i]).filter((s) => !s.includes("#"));
     const parts = new Set<string>();
     for (const el of els) if (ends(el).some((x) => floating.has(x))) parts.add(el.owner);
+    for (const b of blocks) if (b.nodes.some((x) => floating.has(x))) parts.add(b.owner);
     diags.push({
       severity: "warning",
       code: "W-FLOAT",
@@ -570,6 +639,11 @@ export function solveAc(doc: CircuitDoc, config: AcConfig): AcResult {
   for (let i = 1; i < N; i++) if (!floating.has(i)) idx[i] = n++;
   const live = (a: number) => a === 0 || idx[a] >= 0;
   const act = els.filter((el) => !(el.t === "V" && skipped.has(el)) && ends(el).every(live));
+  for (const b of blocks)
+    if (!b.nodes.every(live)) {
+      diags.push({ severity: "error", code: "E-AC-OP", message: `${ref(b.owner)} has a terminal with no AC path to ground, so its small-signal currents are undefined.`, parts: [b.owner] });
+      return fail();
+    }
   let m = 0;
   for (const el of act) if (el.t === "V" || el.t === "L") el.k = m++;
   const size = n + m;
@@ -606,6 +680,17 @@ export function solveAc(doc: CircuitDoc, config: AcConfig): AcResult {
       if (j >= 0) (rhs.re[j] += el.i.re, (rhs.im[j] += el.i.im));
     }
   }
+
+  for (const b of blocks)
+    for (let k = 0; k < 3; k++) {
+      const i = row(b.nodes[k]);
+      if (i < 0) continue;
+      for (let l = 0; l < 3; l++) {
+        const j = row(b.nodes[l]);
+        if (j >= 0) base.re[i][j] += b.g[k][l];
+      }
+    }
+  const blockOf = new Map(blocks.map((b) => [b.owner, b]));
 
   const byOwner = new Map<string, El[]>();
   for (const el of act) (byOwner.get(el.owner) ?? byOwner.set(el.owner, []).get(el.owner)!).push(el);
@@ -673,6 +758,22 @@ export function solveAc(doc: CircuitDoc, config: AcConfig): AcResult {
           i = first ? cur(first) : ZERO;
           break;
         }
+        case "npn":
+        case "pnp":
+        case "nmos":
+        case "pmos": {
+          // Small-signal current INTO the first terminal (collector / drain), as the DC solver reports it.
+          const b = blockOf.get(p.id)!;
+          let re = 0;
+          let im = 0;
+          for (let l = 0; l < 3; l++) {
+            const vl = V(b.nodes[l])!;
+            re += b.g[0][l] * vl.re;
+            im += b.g[0][l] * vl.im;
+          }
+          i = cx(re, im);
+          break;
+        }
       }
       return { id: p.id, ref: p.ref, kind: p.kind, v, i };
     });
@@ -700,6 +801,7 @@ export function solveAc(doc: CircuitDoc, config: AcConfig): AcResult {
     sources: [...stim.values()],
     probes: probeResults,
     smallSignal: [...smallSignal.values()],
+    transistors: [...smallQ.values()],
     diagnostics: diags,
     stats: { unknowns: size, points: points.length, maxResidual },
   };
