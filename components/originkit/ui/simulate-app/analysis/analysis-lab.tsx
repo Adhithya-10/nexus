@@ -161,6 +161,7 @@ function Workspace({ doc, template, name, myBuild }: { doc: CircuitDoc; template
   const params = useMemo(() => listSweepable(doc, setup), [doc, setup]);
   const run = useAnalysisRun();
   const [saved, setSaved] = useState<Saved[]>([]);
+  const [saveProblem, setSaveProblem] = useState<string | null>(null);
   useEffect(() => setSaved(readSaved()), []);
 
   // Per-kind settings
@@ -350,9 +351,10 @@ function Workspace({ doc, template, name, myBuild }: { doc: CircuitDoc; template
             {busy && <button type="button" className={panelBtn} onClick={run.cancel}>Cancel</button>}
             {typeof plan === "string" && <span className="text-[12.5px] text-[var(--gold)]">{plan}</span>}
             <span className="ml-auto flex flex-wrap gap-2">
-              <button type="button" className={panelBtn} onClick={() => { const n = window.prompt("Name this configuration", `${KINDS.find((k) => k.v === kind)!.label} · ${name}`); if (!n) return; const next = [{ name: n, kind, source: template ?? MY_BUILD, at: new Date().toISOString(), config: configOf() }, ...readSaved()].slice(0, 30); window.localStorage.setItem(SAVED_KEY, JSON.stringify({ v: 1, data: next })); setSaved(next); }}>Save configuration</button>
+              <button type="button" className={panelBtn} onClick={() => { const n = window.prompt("Name this configuration", `${KINDS.find((k) => k.v === kind)!.label} · ${name}`); if (!n) return; const next = [{ name: n, kind, source: template ?? MY_BUILD, at: new Date().toISOString(), config: configOf() }, ...readSaved()].slice(0, 30); try { window.localStorage.setItem(SAVED_KEY, JSON.stringify({ v: 1, data: next })); setSaved(next); setSaveProblem(null); } catch (err) { setSaveProblem(`The configuration could not be saved in this browser (${(err as Error).message}). Download it instead.`); } }}>Save configuration</button>
               <button type="button" className={panelBtn} onClick={() => download(`${fileSafe(name)}-${kind}-config.json`, JSON.stringify({ schema: "nexus.analysis-config", version: 1, kind, source: template ?? MY_BUILD, config: configOf() }, null, 2), "application/json")}>Download configuration</button>
             </span>
+            {saveProblem && <p className="m-0 basis-full text-[12.5px] text-[#ff9aa2]" role="alert">{saveProblem}</p>}
           </div>
         )}
         {saved.filter((s) => s.source === (template ?? MY_BUILD)).length > 0 && (

@@ -72,6 +72,19 @@ describe("project files", () => {
     assert.match((importProjectJson(JSON.stringify(dupHole)) as unknown as { errors: string[] }).errors.join(), /used twice/);
   });
 
+  test("oversized circuits are refused before any part is validated", () => {
+    const p = JSON.parse(exportProjectJson(newProjectV2("x", divider())));
+    const huge = structuredClone(p);
+    huge.circuit.parts = Array.from({ length: 401 }, (_, i) => ({ ...p.circuit.parts[0], id: `p${i}`, ref: `R${i}` }));
+    huge.circuit.links = Array.from({ length: 2001 }, () => ({}));
+    const r = importProjectJson(JSON.stringify(huge));
+    assert.equal(r.ok, false);
+    const msg = (r as unknown as { errors: string[] }).errors.join("\n");
+    assert.match(msg, /401 parts; NEXUS opens at most 400/);
+    assert.match(msg, /2001 wires; NEXUS opens at most 2000/);
+    assert.doesNotMatch(msg, /parts\[/); // stopped before per-part checks
+  });
+
   test("version 1 netlist files migrate to version 2", () => {
     const v1 = REFERENCE_CIRCUITS[0].circuit;
     const text = exportProject({ schema: "nexus.project", version: 1, id: "old", name: "Old", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", circuits: [v1] });

@@ -56,6 +56,10 @@ const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFin
 const isRot = (x: unknown) => x === 0 || x === 90 || x === 180 || x === 270;
 const isPt = (x: unknown) => Array.isArray(x) && x.length === 2 && isNum(x[0]) && isNum(x[1]);
 
+/** Size limits for an imported circuit: well above what an 830-hole breadboard holds, low enough that a crafted file
+ *  cannot stall the editor or the solvers. */
+export const CIRCUIT_LIMITS = { parts: 400, links: 2000, nodes: 2000 } as const;
+
 /** Deep validation of a v2 circuit. Returns the list of problems (empty when valid). */
 export function validateCircuitDoc(c: unknown): string[] {
   const e: string[] = [];
@@ -63,6 +67,8 @@ export function validateCircuitDoc(c: unknown): string[] {
   if (c.schema !== CIRCUIT_SCHEMA) e.push(`circuit.schema must be "${CIRCUIT_SCHEMA}"`);
   if (c.version !== CIRCUIT_VERSION) e.push(`circuit.version must be ${CIRCUIT_VERSION}`);
   if (!Array.isArray(c.parts) || !Array.isArray(c.links) || !Array.isArray(c.nodes)) return [...e, "circuit needs parts, links and nodes arrays"];
+  const over = (["parts", "links", "nodes"] as const).filter((k) => (c[k] as unknown[]).length > CIRCUIT_LIMITS[k]);
+  if (over.length) return [...e, ...over.map((k) => `circuit has ${(c[k] as unknown[]).length} ${k === "links" ? "wires" : k}; NEXUS opens at most ${CIRCUIT_LIMITS[k]}`)];
   if (!isObj(c.board) || c.board.kind !== "830" || typeof c.board.splitRails !== "boolean") e.push("circuit.board must be { kind: \"830\", splitRails: boolean }");
   const ids = new Set<string>();
   const refs = new Set<string>();

@@ -260,7 +260,17 @@ export default function BuildEditor() {
 
   const onImport = async (f: File | undefined) => {
     if (!f) return;
-    const text = await f.text();
+    if (f.size > 8_000_000) {
+      setDialog({ kind: "import", errors: [`“${f.name}” is ${(f.size / 1e6).toFixed(1)} MB; a NEXUS project file is at most 8 MB.`], notes: [] });
+      return;
+    }
+    let text: string;
+    try {
+      text = await f.text();
+    } catch (e) {
+      setDialog({ kind: "import", errors: [`The file could not be read (${(e as Error).message}).`], notes: [] });
+      return;
+    }
     const r = importProjectJson(text);
     if (!r.ok) {
       setDialog({ kind: "import", errors: r.errors, notes: [] });
