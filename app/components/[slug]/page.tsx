@@ -17,7 +17,7 @@ export function generateStaticParams(): Array<{ slug: string }> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const def = getComponent((await params).slug);
   if (!def) return {};
-  return { title: `${def.name} – NEXUS`, description: def.summary };
+  return { title: `${def.name} – NEXUS`, description: def.summary, icons: { icon: { url: "/originkit-icon.svg", type: "image/svg+xml" } } };
 }
 
 export default async function ComponentPage({ params }: Props) {

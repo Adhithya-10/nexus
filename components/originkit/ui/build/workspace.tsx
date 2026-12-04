@@ -385,10 +385,12 @@ export default function Workspace() {
                   {sp.kind === "resistor" && (
                     <>
                       <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] py-1.5">
-                        <label htmlFor={`${uid}-rv`} className="text-[13px] text-[var(--muted)]">Resistance</label>
-                        <select id={`${uid}-rv`} className={SELECT} value={sp.r} onChange={(e) => update(sel, { r: Number(e.target.value) })}>
-                          {R_VALUES.map((v) => <option key={v} value={v}>{ohms(v)}</option>)}
-                        </select>
+                        <dt><label htmlFor={`${uid}-rv`} className="text-[13px] text-[var(--muted)]">Resistance</label></dt>
+                        <dd className="m-0">
+                          <select id={`${uid}-rv`} className={SELECT} value={sp.r} onChange={(e) => update(sel, { r: Number(e.target.value) })}>
+                            {R_VALUES.map((v) => <option key={v} value={v}>{ohms(v)}</option>)}
+                          </select>
+                        </dd>
                       </div>
                       <Row k="Voltage I·R" v={a.state === "short" ? "—" : `${sig(a.I * sp.r)} V`} />
                       <Row k="Power I²R" v={<span className={a.I * a.I * sp.r > 0.25 ? "text-[var(--gold)]" : ""}>{a.state === "short" ? "—" : `${sig(a.I * a.I * sp.r * 1000)} mW`}</span>} />

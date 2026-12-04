@@ -17,7 +17,7 @@ export function generateStaticParams(): Array<{ lesson: string }> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lesson = lessonBySlug((await params).lesson);
   if (!lesson || lesson.stage !== "available") return {};
-  return { title: { absolute: `${lesson.title} – NEXUS` }, description: lesson.summary };
+  return { title: { absolute: `${lesson.title} – NEXUS` }, description: lesson.summary, icons: { icon: { url: "/originkit-icon.svg", type: "image/svg+xml" } } };
 }
 
 export default async function Page({ params }: Props) {

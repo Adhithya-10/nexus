@@ -27,7 +27,8 @@ const ENTRIES = [
 
 export default function FirstRunGuide() {
   const [prefs, setPrefs] = usePrefs();
-  // Rendered only after hydration so the server HTML never disagrees with this browser's saved preference.
+  // The server HTML (and the first client render) always shows the full guide, so first-time visitors see it at once
+  // with no layout shift; only after hydration does a saved "hidden" preference fold it (the shift is theirs alone).
   const [ready, setReady] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const reopened = useRef(false);
@@ -35,9 +36,7 @@ export default function FirstRunGuide() {
   useEffect(() => {
     if (reopened.current && !prefs.introDismissed) heading.current?.focus();
   }, [prefs.introDismissed]);
-  if (!ready) return null;
-
-  if (prefs.introDismissed)
+  if (ready && prefs.introDismissed)
     return (
       <p className="m-0 text-[14px] text-[var(--muted)]">
         <button

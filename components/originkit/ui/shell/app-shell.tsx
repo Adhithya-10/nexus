@@ -177,7 +177,7 @@ export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspe
       {(["Workspace", "Modes", "Services"] as const).map((group) => (
         <div key={group} className="flex flex-col gap-0.5">
           {!compact && (
-            <span className="px-[var(--space-3)] pb-1 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]/70">
+            <span className="px-[var(--space-3)] pb-1 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]">
               {group}
             </span>
           )}
@@ -333,7 +333,7 @@ export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspe
               {!collapsed && sidebar && (
                 <div className="flex flex-col gap-1 border-t border-[var(--border)] pt-[var(--space-4)]">
                   {sidebarTitle && (
-                    <span className="px-[var(--space-3)] pb-1 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]/70">{sidebarTitle}</span>
+                    <span className="px-[var(--space-3)] pb-1 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]">{sidebarTitle}</span>
                   )}
                   {sidebar}
                 </div>
