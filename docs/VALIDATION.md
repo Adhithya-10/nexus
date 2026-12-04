@@ -147,13 +147,14 @@ suite.
 
 - **Reader:** tracespace **gerber-parser 4.2.7, gerber-plotter 4.2.8** (MIT; the parser and plotter behind the tracespace.io viewer), installed outside
   the project. Harness: `tools/validation/gerber-compare.ts`.
-- **Boards:** the four example boards (LED + resistor, divider, RC low-pass, NPN LED switch) and the divider with two
-  added vias (the examples have none).
+- **Boards:** the four example boards (LED + resistor, divider, RC low-pass, NPN LED switch), the divider with two
+  added vias (the examples have none), and a board with the Phase 14 footprints (Bourns 3386P trimmer rotated 90°,
+  Vishay IM-1 axial inductor).
 - **Method:** every Gerber and Excellon file is parsed and plotted by tracespace; the plotted geometry is compared with
   the board document itself: each pad's plotted extent against its footprint pad (size, rotation, position), no stray
   flashes, each trace's ends and width, vias, the board outline, soldermask openings, every drill hit and diameter
   against its pad or via, non-plated holes, units and the set of files.
-- **Result: 123/123 checks pass.** Largest geometric difference 3.6e-15 mm (floating-point rounding; the format's
+- **Result: 147/147 checks pass.** Largest geometric difference 3.6e-15 mm (floating-point rounding; the format's
   resolution is 1e-6 mm in Gerber and 1e-4 mm in Excellon).
 - **Notices that are not defects** (counted, not failed): tracespace's parser predates Gerber X2 and skips the
   `%TF`/`%TA`/`%TD` attribute blocks, which the specification allows; the Excellon `T0` (unload tool) before `M30` is
@@ -212,6 +213,15 @@ suite.
 | pcb-divider + 2 vias | B_Mask.gbr | pads (6) at footprint size and position | pass | largest extent error 3.6e-15 mm; missing none; stray flashes 0 |
 | pcb-divider + 2 vias | Edge_Cuts.gbr | outline closed and equal to the board | pass | 4 edges; extent error 0.0e+0 mm; board 45.000 × 22.000 mm |
 | pcb-divider + 2 vias | PTH.drl | drill hits (8) at pad centres with pad drill sizes | pass | largest error 3.6e-15 mm; missing 0; plotted 8 |
+| pot (3386P, 90°) + inductor (IM-1) | (set) | file completeness | pass | F_Cu.gbr, B_Cu.gbr, F_Mask.gbr, B_Mask.gbr, F_SilkS.gbr, Edge_Cuts.gbr, PTH.drl |
+| pot (3386P, 90°) + inductor (IM-1) | F_Cu.gbr | pads (7) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pot (3386P, 90°) + inductor (IM-1) | F_Cu.gbr | traces (0) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 0 |
+| pot (3386P, 90°) + inductor (IM-1) | B_Cu.gbr | pads (7) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pot (3386P, 90°) + inductor (IM-1) | B_Cu.gbr | traces (0) at their ends and widths | pass | largest end error 0.0e+0 mm; unmatched 0; plotted segments 0 |
+| pot (3386P, 90°) + inductor (IM-1) | F_Mask.gbr | pads (7) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pot (3386P, 90°) + inductor (IM-1) | B_Mask.gbr | pads (7) at footprint size and position | pass | largest extent error 0.0e+0 mm; missing none; stray flashes 0 |
+| pot (3386P, 90°) + inductor (IM-1) | Edge_Cuts.gbr | outline closed and equal to the board | pass | 4 edges; extent error 0.0e+0 mm; board 50.000 × 30.000 mm |
+| pot (3386P, 90°) + inductor (IM-1) | PTH.drl | drill hits (7) at pad centres with pad drill sizes | pass | largest error 0.0e+0 mm; missing 0; plotted 7 |
 
 ### What this does and does not show
 

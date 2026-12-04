@@ -15,7 +15,10 @@
 
 import { createRequire } from "node:module";
 
-import { addVia } from "../../lib/nexus/pcb/edit.ts";
+import { circuit } from "../../lib/nexus/__tests__/circuit-helpers.ts";
+import { addVia, moveFootprint, rotateFootprint, setOutline } from "../../lib/nexus/pcb/edit.ts";
+import { emptyPcb } from "../../lib/nexus/pcb/model.ts";
+import { syncPcb } from "../../lib/nexus/pcb/sync.ts";
 import { PCB_EXAMPLES } from "../../lib/nexus/pcb/examples.ts";
 import { drillHits, excellonFiles, gerberFiles } from "../../lib/nexus/pcb/export.ts";
 import { footprintById } from "../../lib/nexus/pcb/footprints.ts";
@@ -208,6 +211,23 @@ for (const ex of PCB_EXAMPLES) await checkBoard(ex.id, ex.build().pcb);
     doc = r.doc;
   }
   await checkBoard("pcb-divider + 2 vias", doc);
+}
+{
+  // Phase 14 footprints: a Bourns 3386P trimmer (rotated 90°) and a Vishay IM-1 axial inductor, unrouted.
+  const c = circuit().add("V1", "vsource", { voltage: 5 }).add("RV1", "pot").add("L1", "inductor")
+    .w("V1.pos", "RV1.1").w("RV1.w", "L1.1").w("L1.2", "RV1.3", "V1.neg").gnd("V1.neg");
+  let doc = syncPcb(emptyPcb("pot and inductor"), c.doc).doc;
+  const step = (r: { ok: boolean; doc: PcbDoc; message?: string }) => {
+    if (!r.ok) throw new Error(r.message);
+    doc = r.doc;
+  };
+  step(setOutline(doc, { kind: "rect", x: 0, y: 0, w: 50, h: 30 }));
+  const id = (ref: string) => doc.footprints.find((f) => f.ref === ref)!.id;
+  step(moveFootprint(doc, id("V1"), 6, 15));
+  step(moveFootprint(doc, id("RV1"), 22, 20));
+  step(rotateFootprint(doc, id("RV1"), 90));
+  step(moveFootprint(doc, id("L1"), 32, 10));
+  await checkBoard("pot (3386P, 90°) + inductor (IM-1)", doc);
 }
 
 const failed = checks.filter((c) => !c.ok);

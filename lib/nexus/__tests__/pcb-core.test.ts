@@ -60,7 +60,14 @@ describe("footprint library", () => {
   test("pin → pad maps are explicit: LED cathode = pad 1, 2N3904 E-B-C = 1-2-3, unverified parts stay unmapped", () => {
     assert.deepEqual(optionFor("led", "LED_D5.0mm")!.pinMap, { anode: "2", cathode: "1" });
     assert.deepEqual(optionFor("npn", "TO-92_Inline")!.pinMap, { emitter: "1", base: "2", collector: "3" });
-    for (const k of ["pmos", "pot", "inductor", "arduino-uno", "esp32"]) assert.equal(FOOTPRINT_OPTIONS[k].kind, "unmapped", k);
+    // Phase 14: pot (Bourns 3386P) and inductor (Vishay IM-1 axial) gained verified KiCad footprints; the rest stay unmapped.
+    for (const k of ["pmos", "arduino-uno", "esp32", "isource"]) assert.equal(FOOTPRINT_OPTIONS[k].kind, "unmapped", k);
+    assert.deepEqual(optionFor("pot", "Potentiometer_Bourns_3386P_Vertical")!.pinMap, { "1": "1", w: "2", "3": "3" });
+    assert.deepEqual(optionFor("inductor", "L_Axial_L5.3mm_D2.2mm_P10.16mm_Horizontal_Vishay_IM-1")!.pinMap, { "1": "1", "2": "2" });
+    const pot = footprintById("Potentiometer_Bourns_3386P_Vertical")!;
+    assert.deepEqual(pot.pads.map((p) => [p.number, p.x, p.y, p.w, p.drill]), [["1", 0, 0, 1.44, 0.8], ["2", 2.54, -2.54, 1.44, 0.8], ["3", 0, -5.08, 1.44, 0.8]]);
+    const ind = footprintById("L_Axial_L5.3mm_D2.2mm_P10.16mm_Horizontal_Vishay_IM-1")!;
+    assert.deepEqual(ind.pads.map((p) => [p.number, p.x, p.y, p.w, p.drill]), [["1", 0, 0, 1.6, 0.8], ["2", 10.16, 0, 1.6, 0.8]]);
     assert.equal(FOOTPRINT_OPTIONS.ground.kind, "net-only");
     // Every mapped option's pads exist on its footprint.
     for (const [kind, c] of Object.entries(FOOTPRINT_OPTIONS)) {
@@ -162,10 +169,11 @@ describe("connectivity and DRC on intentional faults", () => {
   });
   test("parts with no verified footprint are reported as missing assignments", () => {
     let doc: CircuitDoc = templateById("led-resistor")!.build();
-    const r = addPart(doc, "pot", { ref: "RV1" });
+    // A generic P-MOSFET (pinouts differ between real parts) has no verified footprint. (Before Phase 14 this used a pot.)
+    const r = addPart(doc, "pmos", { ref: "Q9" });
     doc = r.doc;
     const s = syncPcb(emptyPcb("x"), doc);
-    assert.ok(s.report.unassigned.some((u) => u.ref === "RV1"));
+    assert.ok(s.report.unassigned.some((u) => u.ref === "Q9"));
     assert.ok(codes(s.doc).includes("missing-footprint"));
   });
   test("route45 makes 45°/orthogonal legs; addTracePath rejects arbitrary angles", () => {

@@ -333,6 +333,42 @@ function chip(kind: "R" | "C", size: "0603" | "0805"): FootprintDef {
   });
 }
 
+// ---------- Trimmer potentiometer (Phase 14) ----------
+
+const trimmer3386P: FootprintDef = (() => {
+  const body: Box = { x0: -4.78, y0: -7.305, x1: 4.75, y1: 2.225 };
+  return def({
+    id: "Potentiometer_Bourns_3386P_Vertical",
+    name: "Trimmer potentiometer, Bourns 3386P, vertical",
+    package: "Bourns 3386P",
+    mount: "tht",
+    pads: [tht("1", 0, 0, "circle", 1.44, 0.8), tht("2", 2.54, -2.54, "circle", 1.44, 0.8), tht("3", 0, -5.08, "circle", 1.44, 0.8)],
+    silk: rectSilk(body),
+    body,
+    orientation: "Pins 1 and 3 (track ends) in one column 5.08 mm apart; pin 2 (wiper) offset 2.54 mm. Adjuster on top.",
+    reference: `${KICAD}: Potentiometer_THT/Potentiometer_Bourns_3386P_Vertical (pads Ø1.44 mm, drill 0.8 mm; pads at (0, 0), (2.54, −2.54), (0, −5.08) mm; body 9.53 × 9.53 mm per the Bourns 3386 datasheet)`,
+    verified: "Pad positions, sizes and drill copied from the KiCad footprint file (read 2026-12-04). Fits Bourns 3386P only; other trimmers and panel pots have different pinouts and pitches.",
+  });
+})();
+
+// ---------- Axial inductor (Phase 14) ----------
+
+const inductorIM1: FootprintDef = (() => {
+  const body: Box = { x0: 2.43, y0: -1.1, x1: 7.73, y1: 1.1 };
+  return def({
+    id: "L_Axial_L5.3mm_D2.2mm_P10.16mm_Horizontal_Vishay_IM-1",
+    name: "Axial inductor, Vishay IM-1 size (5.3 × Ø2.2 mm), 10.16 mm pitch",
+    package: "Axial IM-1",
+    mount: "tht",
+    pads: [tht("1", 0, 0, "circle", 1.6, 0.8), tht("2", 10.16, 0, "circle", 1.6, 0.8)],
+    silk: rectSilk(body),
+    body,
+    orientation: "Horizontal, leads bent to the pitch. Not polarised.",
+    reference: `${KICAD}: Inductor_THT/L_Axial_L5.3mm_D2.2mm_P10.16mm_Horizontal_Vishay_IM-1 (pads Ø1.6 mm, drill 0.8 mm, pitch 10.16 mm; body 5.3 × Ø2.2 mm per Vishay IM-1, doc 34030)`,
+    verified: "Copied from the KiCad footprint file (read 2026-12-04). Only for axial inductors of this size; radial, toroidal and SMD inductors need their own footprint.",
+  });
+})();
+
 export const FOOTPRINTS: ReadonlyArray<FootprintDef> = [
   axialResistor(10.16),
   axialResistor(7.62),
@@ -355,6 +391,8 @@ export const FOOTPRINTS: ReadonlyArray<FootprintDef> = [
   chip("R", "0805"),
   chip("C", "0603"),
   chip("C", "0805"),
+  trimmer3386P,
+  inductorIM1,
 ];
 
 const BY_ID = new Map(FOOTPRINTS.map((f) => [f.id, f]));
@@ -464,8 +502,28 @@ export const FOOTPRINT_OPTIONS: Readonly<Record<string, KindFootprints>> = {
   ground: { kind: "net-only" },
   label: { kind: "net-only" },
   isource: { kind: "unmapped", reason: "An ideal current source has no physical part to place." },
-  inductor: { kind: "unmapped", reason: "Inductor packages vary too much (axial, radial, toroid, SMD) to assume one; no verified footprint in the library." },
-  pot: { kind: "unmapped", reason: "Potentiometer and trimmer pinouts and pitches differ between series; no verified footprint in the library." },
+  inductor: {
+    kind: "mapped",
+    options: [
+      {
+        footprint: "L_Axial_L5.3mm_D2.2mm_P10.16mm_Horizontal_Vishay_IM-1",
+        pinMap: same2,
+        source: "Not polarised: terminal 1 → pad 1, terminal 2 → pad 2 (KiCad footprint, Vishay IM-1 datasheet).",
+        note: "Assumes an axial inductor of Vishay IM-1 size. Radial, toroidal or SMD inductors need another footprint: remove it from the board if yours differs.",
+      },
+    ],
+  },
+  pot: {
+    kind: "mapped",
+    options: [
+      {
+        footprint: "Potentiometer_Bourns_3386P_Vertical",
+        pinMap: { "1": "1", w: "2", "3": "3" },
+        source: "Bourns 3386 datasheet: terminals 1 and 3 are the track ends, 2 is the wiper (same numbering in the KiCad footprint).",
+        note: "Assumes a Bourns 3386P trimmer. Panel pots and other trimmer series have different pinouts and pitches.",
+      },
+    ],
+  },
   pmos: { kind: "unmapped", reason: "Generic P-MOSFET: real parts' pinouts differ (the part spec says to check the datasheet), so no pin → pad map is assumed." },
   "arduino-uno": { kind: "unmapped", reason: "Development board: connect it with headers you place and wire manually; no board footprint in the library." },
   esp32: { kind: "unmapped", reason: "Development board: connect it with headers you place and wire manually; no board footprint in the library." },
