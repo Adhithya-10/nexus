@@ -24,7 +24,10 @@ NEXUS is an electronics engineering workspace built around **Learn · Build · S
 
 - **Corrections** (this commit): Assistant tab labelled "Assist" / "Local engineering assistant (deterministic rules)", never "AI"; PCB Export note states the tracespace check and "experimental, not validated for manufacturing"; shortcuts dialog lists tab keys 1–6 (as the editor handles them); limitations updated (ngspice cross-check exists, schematic parts focusable, 29 footprints).
 
-**Next:** Lighthouse on `next start` → M7 accessibility (keyboard paths in Build/PCB) → M4 contextual help → M10 metadata/v1.0.0-beta → M11 end-to-end → final regression.
+- **M10 (part)** (this commit): `lib/nexus/version.ts` (NEXUS_VERSION 1.0.0-beta; package.json is builder-managed), shown in the workspace's About panel with the project format and a beta notice.
+- **Lighthouse (M6):** a local Lighthouse 12 CLI (installed in $TMPDIR, not the project) fails with INVALID_URL against this Chrome for every URL, sandboxed or not, so no local scores were recorded. The app's site optimizer (Lighthouse on every page, before/after) was started at the end of this session; read its scores with get_site_audit and record them here.
+
+**Next:** record optimizer before/after scores (get_site_audit) → M7 accessibility in a real browser (keyboard through Build/PCB/Embedded, dialog focus, chart/measurement text alternatives, reduced motion, WebGL fallback; known gap: drawing a new wire needs a pointer) → M11 end-to-end → final regression (tests, tsc, build) → README version line → local tag `v1.0.0-beta` → completion report.
 
 **Cycle 4 (Phases 11–13) is complete.** Checkpoints: 9dc54a0, 0e0fcfd (engines and tests), 3ef1185 (project format v3 with `pcb` and analysis set-ups), ff92d1a (Build: Assistant and PCB tabs), ef6bf91 (Simulate: Advanced analysis lab; Learn → assistant link), then the completion commit. 534/534 tests, tsc clean, `next build` OK. **Phase 14 has not been started.**
 

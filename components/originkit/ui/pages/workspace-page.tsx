@@ -11,6 +11,7 @@ import { IconArrow, IconBuild, IconLearn, IconSimulate } from "@/components/orig
 import FirstRunGuide from "@/components/originkit/ui/shell/first-run";
 import { usePrefs, useProgress, useRecent } from "@/components/originkit/ui/shell/store";
 import { StageBadge } from "@/components/originkit/ui/shared/status";
+import { NEXUS_FORMATS, NEXUS_VERSION } from "@/lib/nexus/version";
 import { CALCULATORS, CAPABILITIES, LABS, LESSONS, calculatorHref, labHref, type Mode } from "@/lib/nexus/registry";
 
 const MODES: { id: Mode; title: string; line: string; href: string; Icon: typeof IconLearn }[] = [
@@ -195,6 +196,11 @@ export default function AppWorkspace() {
             <PropRow label="Density" value={prefs.density} />
             <PropRow label="Readout precision" value={`${prefs.digits} s.f.`} />
             <p className="text-[12px] text-[var(--muted)]">Saved locally (versioned). No account needed.</p>
+          </InspectorSection>
+          <InspectorSection title="About">
+            <PropRow label="Version" value={NEXUS_VERSION} />
+            <PropRow label="Project format" value={`v${NEXUS_FORMATS.project}`} />
+            <p className="text-[12px] text-[var(--muted)]">Beta: features marked preview or experimental are not validated for production or manufacturing.</p>
           </InspectorSection>
         </Inspector>
       </WorkspaceBody>
