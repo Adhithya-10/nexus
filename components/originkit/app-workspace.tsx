@@ -8,14 +8,15 @@ import Link from "next/link";
 import AppShell, { Inspector, InspectorSection, PropRow } from "@/components/originkit/ui/shell/app-shell";
 import { WorkspaceBody } from "@/components/originkit/ui/shell/controls";
 import { IconArrow, IconBuild, IconLearn, IconSimulate } from "@/components/originkit/ui/shell/icons";
+import FirstRunGuide from "@/components/originkit/ui/shell/first-run";
 import { usePrefs, useProgress, useRecent } from "@/components/originkit/ui/shell/store";
 import { StageBadge } from "@/components/originkit/ui/shared/status";
 import { CALCULATORS, CAPABILITIES, LABS, LESSONS, calculatorHref, labHref, type Mode } from "@/lib/nexus/registry";
 
 const MODES: { id: Mode; title: string; line: string; href: string; Icon: typeof IconLearn }[] = [
   { id: "learn", title: "Learn", line: "Interactive lessons and the component library.", href: "/learn", Icon: IconLearn },
-  { id: "simulate", title: "Simulate", line: "Function generator, oscilloscope, DSP and comms labs.", href: "/simulate", Icon: IconSimulate },
-  { id: "build", title: "Build", line: "Breadboard and schematic editors with rule checks, DC simulation and export.", href: "/build", Icon: IconBuild },
+  { id: "simulate", title: "Simulate", line: "DC, AC, transient and logic simulation, advanced analysis, scope, DSP and comms labs.", href: "/simulate", Icon: IconSimulate },
+  { id: "build", title: "Build", line: "Breadboard and schematic editors, rule checks, a circuit assistant and two-layer PCB layout.", href: "/build", Icon: IconBuild },
 ];
 
 const QUICK_TOOLS = ["ohms-law", "voltage-divider", "led-resistor", "rc-low-pass", "colour-code-decoder", "dbm-watts"];
@@ -67,6 +68,8 @@ export default function AppWorkspace() {
             </p>
           </div>
         </header>
+
+        <FirstRunGuide />
 
         {/* ---------- Continue + modes ---------- */}
         <div className="grid grid-cols-1 gap-[var(--space-5)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

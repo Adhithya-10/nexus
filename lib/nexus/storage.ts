@@ -66,6 +66,8 @@ export type Prefs = {
   readonly density: "comfortable" | "compact";
   /** Significant figures for numeric readouts. */
   readonly digits: 3 | 4 | 5;
+  /** The workspace's getting-started guide was dismissed (Phase 14). Older stores without it read as false. */
+  readonly introDismissed: boolean;
 };
 
 export const DEFAULT_PREFS: Prefs = {
@@ -75,6 +77,7 @@ export const DEFAULT_PREFS: Prefs = {
   reducedMotion: "system",
   density: "comfortable",
   digits: 4,
+  introDismissed: false,
 };
 
 export const PREFS: StoreSpec<Prefs> = {
@@ -93,6 +96,7 @@ export const PREFS: StoreSpec<Prefs> = {
       reducedMotion: pick("reducedMotion", (x) => x === "system" || x === "on" || x === "off"),
       density: pick("density", (x) => x === "comfortable" || x === "compact"),
       digits: pick("digits", (x) => x === 3 || x === 4 || x === 5),
+      introDismissed: pick("introDismissed", bool),
     };
   },
 };
