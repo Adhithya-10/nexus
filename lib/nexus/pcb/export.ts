@@ -210,7 +210,10 @@ class GerberWriter {
   private body: string[] = [];
   private current = -1;
   private next = 10;
-  constructor(private readonly header: string[]) {}
+  private readonly header: string[];
+  constructor(header: string[]) {
+    this.header = header;
+  }
   aperture(def: string, fn?: string): number {
     const key = `${def}|${fn ?? ""}`;
     let a = this.apertures.get(key);
