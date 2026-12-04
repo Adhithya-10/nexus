@@ -29,7 +29,7 @@ const TABS: { v: WorkspaceTab; label: string; short: string }[] = [
   { v: "sch", label: "Schematic", short: "Sch" },
   { v: "netlist", label: "Netlist", short: "Net" },
   { v: "results", label: "Results", short: "Res" },
-  { v: "assist", label: "Assistant", short: "AI" },
+  { v: "assist", label: "Assistant", short: "Assist" },
   { v: "pcb", label: "PCB", short: "PCB" },
 ];
 

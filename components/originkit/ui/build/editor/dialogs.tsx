@@ -128,7 +128,7 @@ const SHORTCUTS: ReadonlyArray<[string, string]> = [
   ["+ / −", "Zoom in / out"],
   ["⌘↵ / Ctrl+Enter", "Run DC analysis"],
   ["⌘S / Ctrl+S", "Save to this browser"],
-  ["1 2 3 4", "Breadboard · Schematic · Netlist · Results"],
+  ["1 2 3 4 5 6", "Breadboard · Schematic · Netlist · Results · Assistant · PCB"],
   ["?", "This list"],
 ];
 

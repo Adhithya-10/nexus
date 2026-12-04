@@ -8,7 +8,7 @@
 //   Delete / ⌫      delete
 //
 // Keys the item handles are stopped here, so the editor's window-level shortcuts never run twice. Everything else
-// (Escape, ⌘Z, ⌘D, F, +/−, 1–4, ?) bubbles to the editor as before.
+// (Escape, ⌘Z, ⌘D, F, +/−, 1–6, ?) bubbles to the editor as before.
 
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 

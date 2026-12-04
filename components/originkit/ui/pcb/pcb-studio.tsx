@@ -934,7 +934,7 @@ function Exports({ doc, drcErrors, say, projectId }: { doc: PcbDoc; drcErrors: n
       <details className="text-[11.5px] leading-[1.5] text-[var(--muted)]">
         <summary className="cursor-pointer hover:text-[var(--fg)]">About Gerber and drill files</summary>
         <p className="m-0 mt-1">{GERBER_FEATURES.format}. {EXCELLON_FEATURES.format}.</p>
-        <p className="m-0 mt-1">Checked only by NEXUS&rsquo;s own independent reader, not by a manufacturer or a third-party viewer. Not validated for manufacturing.</p>
+        <p className="m-0 mt-1">Each export is read back by NEXUS&rsquo;s own reader, and the example boards were also checked with the independent tracespace Gerber and drill parser (147/147 geometry checks, see docs/VALIDATION.md). Not checked by a manufacturer&rsquo;s DFM review: experimental, not validated for manufacturing.</p>
         <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4">{GERBER_FEATURES.notSupported.map((x) => <li key={x}>Not supported: {x}</li>)}</ul>
       </details>
       <span className="hidden">{projectId}</span>

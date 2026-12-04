@@ -22,7 +22,9 @@ NEXUS is an electronics engineering workspace built around **Learn · Build · S
 
 - **Fixed after M9** (this commit): workspace capability list now matches what is built (AC/transient available, PCB layout & Gerber export preview, Uno emulation preview, local rule-based assistant available, NEXUS AI planned), each with a working link.
 
-**Next:** fix the remaining M9 inconsistencies (Assistant tab's "AI" label, PCB Export's checking note, two stale limitations, shortcuts dialog keys 5–6) → Lighthouse on `next start` → M7 accessibility (keyboard paths in Build/PCB) → M4 contextual help → M10 metadata/v1.0.0-beta → M11 end-to-end → final regression.
+- **Corrections** (this commit): Assistant tab labelled "Assist" / "Local engineering assistant (deterministic rules)", never "AI"; PCB Export note states the tracespace check and "experimental, not validated for manufacturing"; shortcuts dialog lists tab keys 1–6 (as the editor handles them); limitations updated (ngspice cross-check exists, schematic parts focusable, 29 footprints).
+
+**Next:** Lighthouse on `next start` → M7 accessibility (keyboard paths in Build/PCB) → M4 contextual help → M10 metadata/v1.0.0-beta → M11 end-to-end → final regression.
 
 **Cycle 4 (Phases 11–13) is complete.** Checkpoints: 9dc54a0, 0e0fcfd (engines and tests), 3ef1185 (project format v3 with `pcb` and analysis set-ups), ff92d1a (Build: Assistant and PCB tabs), ef6bf91 (Simulate: Advanced analysis lab; Learn → assistant link), then the completion commit. 534/534 tests, tsc clean, `next build` OK. **Phase 14 has not been started.**
 
@@ -247,7 +249,7 @@ components/originkit/ui/
 
 **Phase 13: PCB layout** (Build → PCB tab, `/build?tab=pcb`)
 - **Board from the circuit:** sync assigns each part a footprint with an explicit pin → pad map and reports what was added, changed or left unassigned. Re-syncing keeps placement and routing; copper whose net changed is kept dashed for review, never deleted silently.
-- **Footprints:** 21, read from the KiCad official library (pads, drills, pitches cited in `pcb/footprints.ts`): axial and 0603/0805 resistors; disc, radial and chip capacitors; DO-35/DO-41 diodes; 3 and 5 mm LEDs; TO-92; DIP-8/DIP-14; a 2-pin header; a 5.08 mm screw terminal.
+- **Footprints:** 29 (Phase 14), read from the KiCad official library (pads, drills, pitches cited in `pcb/footprints.ts`): axial and 0603/0805 resistors; disc, radial and chip capacitors; DO-35/DO-41 diodes; 3 and 5 mm LEDs; TO-92; DIP-8/DIP-14; a 2-pin header; a 5.08 mm screw terminal.
 - **Editing:** place, move and rotate; 45° routing on top and bottom copper with selectable widths; vias; snapping grid; undo/redo; routing, top, bottom and board views; nets list with highlighting.
 - **Live DRC:** unrouted connections, shorts between nets, wrong-net copper, clearance, hole clearance and board-edge checks, each with location, measured value and the rule; clicking one goes to it. Routing refuses to end on another net's copper and says which nets it would short.
 - **Exports:** board JSON (validated on import), netlist, BOM CSV, placement CSV, SVG, and **experimental** Gerber RS-274X (copper, mask, silk, edge) and Excellon drill files. Four example boards (LED, divider, RC low-pass, NPN switch) are fully routed and DRC-clean in tests.
@@ -355,7 +357,7 @@ components/originkit/ui/
 
 ## Known limitations
 
-- **Transistors have no capacitances.** AC uses the low-frequency hybrid-π conductances at the DC point, so a stage's gain never rolls off by itself. Transient is quasi-static: no storage time, Miller plateau or switching delay beyond the circuit's own R, C and L. The models also leave out leakage, series resistance, breakdown, temperature and body effect. ngspice wasn't available, so there is no external cross-check; verification is analytical, finite differences and self-consistency (DC = transient steady state, AC gain = transient small-signal gain).
+- **Transistors have no capacitances.** AC uses the low-frequency hybrid-π conductances at the DC point, so a stage's gain never rolls off by itself. Transient is quasi-static: no storage time, Miller plateau or switching delay beyond the circuit's own R, C and L. The models also leave out leakage, series resistance, breakdown, temperature and body effect. Verified analytically, by finite differences and self-consistency (DC = transient steady state, AC gain = transient small-signal gain), and since Phase 14 M2a against ngspice-45.2 for DC operating points, AC and transient of the reference circuits (`docs/VALIDATION.md`).
 - **Design-only parts.** 555, 74HC00, Arduino Uno and ESP32 can be placed in Build but have no circuit model. Firmware runs in `/embedded`, not inside a Build circuit, and there is no analog↔digital or MCU↔circuit coupling.
 - **Transient:** fixed step on the output grid (no error-based step control). Backward Euler visibly damps oscillating circuits. Runs happen in a Web Worker with progress and Cancel; Cancel discards the run (no partial trace on Cancel; a partial trace only when the compute budget is reached). An ideal switch interrupting an inductor reports a ~1e10 V spike with a warning.
 - **AC:** one singular frequency fails the whole sweep. Diodes have no capacitance. Single-input helpers need exactly one AC source.
@@ -365,11 +367,11 @@ components/originkit/ui/
 - The homepage RC analyser remains a closed-form model.
 - **Diode and LED models** are Shockley fits through one datasheet point (no series resistance, breakdown or temperature); they are validated against a numerical reference, not against SPICE output.
 - **Schematic routing:** connections made on the breadboard appear in the schematic as dashed unrouted links; there is no auto-router.
-- **Schematic accessibility:** breadboard parts are exposed to screen readers as buttons; schematic parts are not yet individually focusable.
+- **Canvas accessibility:** breadboard and schematic parts and wires are focusable, labelled buttons with keyboard moves; drawing a new wire still needs a pointer.
 - Projects live only in this browser (no accounts or cloud).
 - **Assistant:** fixed rules and eight question types; it explains what the models predict, not what a bench circuit does (wiring mistakes outside the model, dead parts). No language model is connected.
 - **Advanced analysis:** parameters vary independently (no correlation between parts); sensitivity is numerical; optimisation searches one part over one series exhaustively (no multi-variable optimiser in the UI); temperatures are a lumped estimate from a user-entered θ. Analysis runs don't yet appear in the engineering report.
-- **PCB:** two layers, through-hole and chip parts only, 21 footprints (the 555, 74HC00, boards, switches, potentiometers and inductors have no verified footprint and are listed as unassigned); no auto-router, copper pours, differential pairs or impedance control. **Gerber and Excellon output is experimental:** checked by NEXUS's own reader, not yet by an external viewer or a fabricator's DFM check.
+- **PCB:** two layers, through-hole and chip parts only, 29 footprints (only the generic P-MOSFET, ideal current sources and the Uno/ESP32 development boards have no verified footprint; they are listed as unassigned); no auto-router, copper pours, differential pairs or impedance control. **Gerber and Excellon output is experimental:** read back by NEXUS's own reader and, for the six example boards, by the independent tracespace parser (147/147 checks, Phase 14 M3); not by a fabricator's DFM check.
 - The Cycle 1 series-loop preview on the homepage still models LEDs as fixed voltage drops.
 - **Component data** was written from datasheet knowledge without fetching each datasheet in this cycle. Every part has `verify` items to check before relying on edge values. DHT11, HC-SR04 and SG90 have no published absolute maximum ratings, and the pages say so.
 - **Lesson facts written from memory**, not yet checked against sources: the 1N4007 rating, 74HCT V_IH, the 2N7000 V_GS(th) range, the 2N3904 hFE range, and LED V_f ranges (labelled typical).

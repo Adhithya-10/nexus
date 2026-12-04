@@ -1,6 +1,6 @@
 "use client";
 
-// NEXUS AI panel: the local engineering assistant (lib/nexus/assist) on the open circuit.
+// Assistant panel (not NEXUS AI, which is planned): the local engineering assistant (lib/nexus/assist) on the open circuit.
 //
 // It is a deterministic rule engine over the circuit and the simulators' results, and the panel says so. Findings show
 // their certainty (confirmed vs potential), their evidence and a suggested correction. A correction is never applied
@@ -98,7 +98,7 @@ export default function AssistPanel(props: AssistPanelProps) {
     <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-5 px-4 py-5 sm:px-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <span className="label">NEXUS AI · {LOCAL_PROVIDER.label}</span>
+          <span className="label">{LOCAL_PROVIDER.label}</span>
           <h2 className="m-0 text-[22px] tracking-[-0.02em]">Engineering assistant</h2>
           <p className="m-0 max-w-[62ch] text-[13px] leading-[1.55] text-[var(--muted)]">
             Checks and answers computed from this circuit&rsquo;s netlist, rule check and simulation results with fixed engineering rules. It is not a language model and runs entirely in your browser.
