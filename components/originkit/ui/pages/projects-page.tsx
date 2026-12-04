@@ -528,6 +528,11 @@ function Problems({ problems, onRemove, onRecover }: { problems: ReadonlyArray<L
                   Download raw copy
                 </button>
               )}
+              {p.id === "build-library-backup" && (
+                <button type="button" className={panelBtn} onClick={() => onRemove(p)}>
+                  Delete the old copy…
+                </button>
+              )}
               {p.source === "library" && (
                 <>
                   <button type="button" className={panelBtn} onClick={() => onRecover(p)}>

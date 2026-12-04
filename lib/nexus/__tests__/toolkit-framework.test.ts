@@ -62,6 +62,17 @@ describe("toolkit framework", () => {
     assert.equal(evaluate(d, st2).si.r, 470);
   });
 
+  test("a unit typed into the field is not scaled again by the unit selector", () => {
+    const d = calculatorDef("ohms-law")!;
+    const base = initialState(d);
+    const st = { ...base, fields: { ...base.fields, v: { text: "12", unit: "V" }, r: { text: "10 kΩ", unit: "kΩ" } } };
+    assert.equal(evaluate(d, st).si.r, 10000, "10 kΩ with kΩ selected is 10 kΩ, not 10 MΩ");
+    const st2 = { ...st, fields: { ...st.fields, r: { text: "4k7", unit: "kΩ" } } };
+    assert.equal(evaluate(d, st2).si.r, 4700);
+    const st3 = { ...st, fields: { ...st.fields, r: { text: "10", unit: "kΩ" } } };
+    assert.equal(evaluate(d, st3).si.r, 10000, "a plain number still takes the selector");
+  });
+
   test("parse errors are reported per field and stop the computation", () => {
     const d = calculatorDef("ohms-law")!;
     const st = { ...initialState(d), fields: { ...initialState(d).fields, v: { text: "twelve", unit: "V" } } };

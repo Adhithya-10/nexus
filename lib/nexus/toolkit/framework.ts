@@ -46,6 +46,12 @@ export const U = {
   bitrate: [opt("bit/s", 1), opt("kbit/s", 1e3), opt("Mbit/s", 1e6), opt("Gbit/s", 1e9)] as UnitOption[],
 } as const;
 
+/** A plain number takes the unit selector's factor; text that carries its own prefix or unit ("20 mA", "4k7", "10 kΩ")
+ *  is already converted by parseQuantity, so the selector must not scale it again. */
+export function unitFactor(text: string, u: UnitOption | undefined): number {
+  return /^\s*[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?\s*$/i.test(text) ? (u?.factor ?? 1) : 1;
+}
+
 /** Splits "4.7 kΩ" into text "4.7" and the matching unit label "kΩ" (the longest label that ends the string). */
 export function splitValue(s: string, units: ReadonlyArray<UnitOption>): FieldValue {
   const t = s.trim();
@@ -343,7 +349,7 @@ export function parseState(def: CalculatorDef, st: ToolState): { si: Record<stri
       }
       const u = unitByLabel(i.units, fv.unit);
       const r = parseQuantity(fv.text, baseSymbol(i.quantity));
-      if (r.ok) si[i.key] = r.value * (u?.factor ?? 1);
+      if (r.ok) si[i.key] = r.value * unitFactor(fv.text, u);
       else {
         si[i.key] = Number.NaN;
         if (isActive(i, c)) errors.push({ key: i.key, message: r.error });
@@ -353,7 +359,7 @@ export function parseState(def: CalculatorDef, st: ToolState): { si: Record<stri
       si[i.key] = rows.map((fv, k) => {
         const u = unitByLabel(i.units, fv.unit);
         const r = parseQuantity(fv.text, baseSymbol(i.quantity));
-        if (r.ok) return r.value * (u?.factor ?? 1);
+        if (r.ok) return r.value * unitFactor(fv.text, u);
         errors.push({ key: `${i.key}.${k}`, message: r.error });
         return Number.NaN;
       });

@@ -74,8 +74,8 @@ function NameField({ ed }: { ed: EditorState }) {
 /** Analyse entries: Simulate's AC and transient labs read the editor's autosave as "My Build circuit". */
 export function analyseItems(go: (href: string) => void): MenuItem[] {
   return [
-    { label: "AC sweep in Simulate", hint: "Bode", onSelect: () => go(simulateHref("ac")) },
-    { label: "Transient in Simulate", hint: "scope", onSelect: () => go(simulateHref("tran")) },
+    { label: "AC sweep in Simulate", hint: "Bode", onSelect: () => go(simulateHref("ac", "my-build")) },
+    { label: "Transient in Simulate", hint: "scope", onSelect: () => go(simulateHref("tran", "my-build")) },
   ];
 }
 

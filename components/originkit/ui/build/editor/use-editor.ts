@@ -16,6 +16,7 @@ import { specOf } from "@/lib/nexus/circuit/parts";
 import {
   WIRE_COLOURS,
   newProjectV2,
+  AUTOSAVE,
   readAutosave,
   saveToLibrary,
   writeAutosave,
@@ -27,7 +28,7 @@ import { TRAN_TEMPLATES } from "@/lib/nexus/circuit/templates-tran";
 import { toV2 } from "@/lib/nexus/projects/format";
 import { getEntry, markOpened } from "@/lib/nexus/projects/library";
 import { electricalKey, solveDc, type DcResult } from "@/lib/nexus/sim/dc";
-import type { StoreSpec } from "@/lib/nexus/storage";
+import { unreadable, type StoreSpec } from "@/lib/nexus/storage";
 import { useStore } from "@/components/originkit/ui/shell/store";
 import { EMPTY_SEL, type Overlays, type Selection, type SolvedResult, type Tool, type ViewHandle, type WorkspaceTab } from "./types";
 
@@ -310,11 +311,20 @@ export function useEditor() {
       const qs = params.toString();
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
     }
+    if (example && !handled && !exampleT) notify(`There is no example called “${example}”. Showing your last circuit instead; File → Examples lists them.`, "warn");
     if (!handled && exampleT) {
       keepUnsaved();
       load(newProjectV2(exampleT.name, exampleT.build()));
       setTemplate(exampleT);
     } else if (!handled) recover();
+    // Drop ?example= too, so a reload restores what is open by then (a saved edit) instead of a fresh example.
+    if (example) {
+      params.delete("example");
+      const qs = params.toString();
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
+    }
+    if (store && unreadable(AUTOSAVE, store.getItem(AUTOSAVE.key)))
+      notify("Build's recovery copy was unreadable, so it could not be restored. It is kept in this browser (nexus.build.autosave.damaged) when the next one is written.", "warn");
     setHydrated(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -16,7 +16,7 @@
 
 import { specOf } from "../circuit/parts.ts";
 import { AUTOSAVE, LIBRARY, readAutosave, type ProjectV2 } from "../circuit/project.ts";
-import { encode, type StorageLike } from "../storage.ts";
+import { DAMAGED_SUFFIX, encode, type StorageLike } from "../storage.ts";
 import {
   LIMITS,
   canonical,
@@ -304,6 +304,10 @@ export function loadLibrary(s: ProjectStore | undefined, now = new Date()): Libr
   // Pick up Build's saves, deletions and new projects.
   const legacy = readLegacy(s);
   let added = 0;
+  // Build replaced its unreadable store when it next saved; the old copy was kept under <key>.damaged (storage.ts).
+  const legacyBackup = getRaw(s, LIBRARY.key + DAMAGED_SUFFIX);
+  if (legacyBackup !== null)
+    problems.push({ id: "build-library-backup", key: LIBRARY.key + DAMAGED_SUFFIX, source: "build-library", reasons: ["Build's saved-projects store was unreadable and was replaced at the next save in Build. The old copy is kept: download it to keep it."], raw: legacyBackup });
   if (!legacy.ok) problems.push({ id: "build-library", key: LIBRARY.key, source: "build-library", reasons: [legacy.reason], raw: legacy.raw });
   else {
     const seen = new Set<string>();
@@ -364,7 +368,7 @@ export function loadLibrary(s: ProjectStore | undefined, now = new Date()): Libr
     for (const [id, item] of Object.entries(index)) {
       const P = projects.get(id);
       if (!P || item.deletedAt || seen.has(id)) continue;
-      if (item.mirrored) {
+      if (item.mirrored && legacyBackup === null) {
         item.deletedAt = now.toISOString();
         item.mirrored = false;
         notices.push(`“${P.name}” was deleted from Build's Open… list, so it was moved to Trash (kept for ${TRASH_DAYS} days).`);
@@ -532,6 +536,11 @@ export function emptyTrash(s: ProjectStore | undefined, now = new Date()): Resul
 
 /** Removes a damaged entry (after the user has had the chance to download it). */
 export function removeDamaged(s: ProjectStore | undefined, id: string): Result<null> {
+  if (id === "build-library-backup") {
+    if (!s) return fail("Browser storage is not available.");
+    removeRaw(s, LIBRARY.key + DAMAGED_SUFFIX);
+    return ok(null);
+  }
   return deleteForever(s, id);
 }
 
