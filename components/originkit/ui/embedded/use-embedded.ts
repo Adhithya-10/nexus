@@ -11,6 +11,8 @@ import { AvrRuntime, UNO_CLOCK_HZ, frameCycles, type PinSnapshot, type RuntimeDi
 import { EXAMPLES, exampleBundle, exampleFirmware, getExample, type EmbeddedExample } from "@/lib/nexus/embedded/examples";
 import { parseIntelHex, toIntelHex, type HexParse } from "@/lib/nexus/embedded/hex";
 import { BOARD_INFO, kindForPath, workspaceStore, type EmbeddedBoardId, type EmbeddedWorkspace, type FirmwareBundle, type FirmwareFile } from "@/lib/nexus/embedded/model";
+import { embeddedHref, resolveEmbeddedLink, sameBundle, type LinkNotice } from "@/lib/nexus/embedded/link";
+import { getEntry, updateProject } from "@/lib/nexus/projects/library";
 import { read, write } from "@/lib/nexus/storage";
 
 export type RunState = "stopped" | "running" | "paused";
@@ -58,24 +60,62 @@ export function useEmbedded() {
   const [hydrated, setHydrated] = useState(false);
   const spec = useMemo(() => workspaceStore(projectId, defaultWorkspace()), [projectId]);
 
+  const [link, setLink] = useState<{ hubLinked: boolean; hubName: string | null; notices: ReadonlyArray<LinkNotice> }>({ hubLinked: false, hubName: null, notices: [] });
+  const hubSaved = useRef<FirmwareBundle | null>(null);
+  const [hubError, setHubError] = useState<string | null>(null);
+
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const pid = q.get("project");
-    const id = pid && /^[\w\-]{1,64}$/.test(pid) ? pid : "scratch";
-    setProjectId(id);
-    const s = workspaceStore(id, defaultWorkspace());
-    let loaded = read(s, window.localStorage);
-    const ex = q.get("example");
-    if (ex && getExample(ex) && ex !== loaded.exampleId) loaded = { ...loaded, bundle: exampleBundle(ex), exampleId: ex };
-    setWs(loaded);
+    const storage = window.localStorage;
+    const r = resolveEmbeddedLink({
+      example: q.get("example"),
+      project: q.get("project"),
+      fallback: defaultWorkspace(),
+      stored: (id) => {
+        const s = workspaceStore(id, defaultWorkspace());
+        try {
+          if (storage.getItem(s.key) === null) return null;
+        } catch {
+          return null;
+        }
+        return read(s, storage);
+      },
+      hub: (id) => {
+        const e = getEntry(storage, id);
+        return e && !e.deletedAt ? { name: e.project.name, firmware: e.project.firmware ?? null } : null;
+      },
+    });
+    setProjectId(r.projectId);
+    hubSaved.current = r.hubLinked ? (getEntry(storage, r.projectId)?.project.firmware ?? null) : null;
+    setLink({ hubLinked: r.hubLinked, hubName: r.hubName, notices: r.notices });
+    setWs(r.workspace);
     setHydrated(true);
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    const t = window.setTimeout(() => write(spec, window.localStorage, ws), 300);
+    const t = window.setTimeout(() => {
+      write(spec, window.localStorage, ws);
+      // A hub-linked workspace saves its firmware into the project as well.
+      if (link.hubLinked && !sameBundle(ws.bundle, hubSaved.current)) {
+        const res = updateProject(window.localStorage, projectId, { firmware: ws.bundle });
+        if (res.ok) {
+          hubSaved.current = ws.bundle;
+          setHubError(null);
+        } else setHubError(res.error);
+      }
+    }, 300);
     return () => window.clearTimeout(t);
-  }, [ws, hydrated, spec]);
+  }, [ws, hydrated, spec, link.hubLinked, projectId]);
+
+  // The address follows the example in use, so a copied link opens the same thing.
+  useEffect(() => {
+    if (!hydrated) return;
+    const href = embeddedHref(ws.exampleId, projectId);
+    if (window.location.pathname + window.location.search !== href) window.history.replaceState(window.history.state, "", href);
+  }, [hydrated, ws.exampleId, projectId]);
+
+  const dismissNotice = useCallback((text: string) => setLink((l) => ({ ...l, notices: l.notices.filter((n) => n.text !== text) })), []);
 
   const update = useCallback((fn: (w: EmbeddedWorkspace) => EmbeddedWorkspace) => setWs((w) => ({ ...fn(w), updatedAt: new Date().toISOString() })), []);
   const setBundle = useCallback((fn: (b: FirmwareBundle) => FirmwareBundle) => update((w) => ({ ...w, bundle: fn(w.bundle) })), [update]);
@@ -306,6 +346,9 @@ export function useEmbedded() {
     importHex,
     assembleFile,
     loadExample,
+    link,
+    hubError,
+    dismissNotice,
     setBoard,
     setSpeed,
     setMonitorBaud,

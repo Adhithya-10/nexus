@@ -336,6 +336,6 @@ export function templateLinks(t: Pick<EngineeringTemplate, "engine" | "source">,
     case "digital":
       return [sim("digital")];
     case "embedded":
-      return [{ kind: "embedded", label: "Open in Embedded", href: "/embedded" }, build];
+      return [{ kind: "embedded", label: "Open in Embedded", href: `/embedded?example=${encodeURIComponent(t.source)}&project=${encodeURIComponent(projectId)}` }, build];
   }
 }

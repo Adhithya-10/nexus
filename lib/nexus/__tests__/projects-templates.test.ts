@@ -164,7 +164,7 @@ describe("engineering templates", () => {
     assert.deepEqual(href("rc-lowpass"), ["/build?project=prj-x", "/simulate?lab=ac&example=ac-rc-lowpass"]);
     assert.deepEqual(href("rc-charging"), ["/build?project=prj-x", "/simulate?lab=tran&example=tran-rc-charge"]);
     assert.deepEqual(href("full-adder"), ["/simulate?lab=digital&example=full-adder"]);
-    assert.deepEqual(href("arduino-blink"), ["/embedded", "/build?project=prj-x"]);
+    assert.deepEqual(href("arduino-blink"), ["/embedded?example=uno-blink&project=prj-x", "/build?project=prj-x"]);
   });
 
   test("creating from a template adds a separate library project each time", () => {

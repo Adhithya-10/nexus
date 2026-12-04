@@ -3,6 +3,7 @@
 // The project detail drawer: overview (category, difficulty, tags, summary, what the project holds, saved results with
 // their current/stale status), Markdown notes, saved versions (snapshots), bill of materials and exports.
 
+import { embeddedHref, exampleMatching } from "@/lib/nexus/embedded/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
 import { bomCsv, bomRows } from "@/lib/nexus/circuit/project";
@@ -138,6 +139,11 @@ export default function ProjectDetail({ entry, hub, actions, onClose }: { entry:
         <button type="button" className={`${primaryBtn} h-8`} onClick={() => actions.openInBuild(p.id)}>
           Open in Build
         </button>
+        {p.firmware && (
+          <a className={`${panelBtn} inline-flex items-center no-underline`} href={embeddedHref(exampleMatching(p.firmware), p.id)}>
+            Open in Embedded
+          </a>
+        )}
         <button type="button" className={panelBtn} onClick={() => actions.duplicate(p.id)}>
           Duplicate
         </button>

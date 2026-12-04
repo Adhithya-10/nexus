@@ -292,7 +292,7 @@ export default function EmbeddedWorkspace() {
   }, [e, dialog]);
 
   const diagCount = collectDiagnostics(e).filter((d) => d.severity !== "info").length;
-  const crumbs = [{ label: "Workspace", href: "/workspace" }, { label: "Embedded", href: "/embedded" }, { label: e.example?.title ?? (e.projectId === "scratch" ? "Scratch" : e.projectId) }];
+  const crumbs = [{ label: "Workspace", href: "/workspace" }, { label: "Embedded", href: "/embedded" }, { label: e.link.hubName ?? e.example?.title ?? (e.projectId === "scratch" ? "Scratch" : e.projectId) }];
 
   const dockPanel = (d: Dock) =>
     d === "serial" ? <SerialMonitor e={e} /> : d === "diagnostics" ? <Diagnostics e={e} /> : d === "cpu" ? <CpuPanel e={e} /> : (
@@ -311,6 +311,7 @@ export default function EmbeddedWorkspace() {
     <AppShell section="embedded" noInspector collapseNav crumbs={crumbs}>
       <div className="nx-embedded flex h-full min-h-0 flex-col">
         <Toolbar e={e} onCompile={() => setDialog({ kind: "compile" })} onImport={() => fileInput.current?.click()} onExample={onExample} onAssemble={onAssemble} />
+        <LinkNotices e={e} />
 
         {/* Phones and tablets: one view at a time. */}
         <div role="tablist" aria-label="Views" className="flex h-10 shrink-0 items-stretch border-b border-[var(--border)] lg:hidden">
@@ -458,5 +459,26 @@ export default function EmbeddedWorkspace() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+/** Messages about the link the page was opened with (unknown example, hub project) and hub save failures. */
+function LinkNotices({ e }: { e: ReturnType<typeof useEmbedded> }) {
+  const items = [...e.link.notices, ...(e.hubError ? [{ tone: "warn" as const, text: `The firmware could not be saved to the project: ${e.hubError}` }] : [])];
+  if (!items.length) return null;
+  return (
+    <ul className="m-0 flex shrink-0 list-none flex-col gap-1 border-b border-[var(--border)] bg-[rgba(12,18,32,0.7)] px-3 py-2 text-[12.5px] leading-[1.45]">
+      {items.map((n) => (
+        <li key={n.text} role={n.tone === "warn" ? "alert" : "status"} className="flex items-start gap-2">
+          <span aria-hidden="true" className={`mt-[6px] size-1.5 shrink-0 rounded-full ${n.tone === "warn" ? "bg-[var(--gold)]" : "bg-[var(--accent)]"}`} />
+          <span className={`min-w-0 flex-1 ${n.tone === "warn" ? "text-[var(--gold)]" : "text-[var(--fg)]"}`}>{n.text}</span>
+          {e.link.notices.some((x) => x.text === n.text) && (
+            <button type="button" className="min-h-6 min-w-6 shrink-0 cursor-pointer rounded bg-transparent text-[var(--muted)] hover:text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]" aria-label="Dismiss this message" onClick={() => e.dismissNotice(n.text)}>
+              ×
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
