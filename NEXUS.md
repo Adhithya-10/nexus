@@ -4,6 +4,8 @@ NEXUS is an electronics engineering workspace built around **Learn · Build · S
 
 ## Resume point
 
+**Cycle 4 (Phases 11–13) in progress.** Done and committed: the three engines with tests — `lib/nexus/assist/` (local deterministic assistant), `lib/nexus/analysis/` (sweeps, tolerance, Monte Carlo, sensitivity, optimisation, power; worker protocol in `run.ts`), `lib/nexus/pcb/` (document, footprints, sync, connectivity, DRC, edit, exports, independent Gerber/Excellon reader, four examples), `lib/nexus/eseries.ts`. Checkpoints 9dc54a0, 0e0fcfd: 532/532 tests, tsc clean. **Next:** (1) `pcb` field in project v3 (`projects/format.ts`), (2) Build: Assistant panel and PCB tab, (3) Simulate: Analysis lab with a worker, (4) Learn: assistant link, (5) browser E2E, `next build`, NEXUS.md results. Phase 14 not started.
+
 Cycle 3 (Phases 8–10) is complete, including the completion pass. Checkpoints: 9426755, 8f8add0, 555c07e, 594847f (Cycle 3), then 172435f (M1 transient worker), 5ae39eb (M2 embedded deep links), 7516bfb (M3 transistors in AC and transient), 264169d (M4 reference cases), and the final M5/M6 commit. 392/392 tests, tsc clean, `next build` OK (46 static pages). **Phase 11 has not been started.**
 
 ## Stack and constraints

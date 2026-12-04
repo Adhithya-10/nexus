@@ -8,8 +8,11 @@
 //     "circuit": <nexus.circuit v2, unchanged>,
 //     "logic"?: <nexus.logic document, stored opaque after a schema check>,
 //     "firmware"?: { board, files: [{ path, content, kind: source | hex | note }], activeFile? },
-//     "analyses"?: { dc?, ac?, tran?, digital?, active? }   (configurations only, opaque JSON objects)
+//     "analyses"?: { dc?, ac?, tran?, digital?, advanced?, active? }   (configurations only, opaque JSON objects;
+//                  advanced = saved parameter-sweep / tolerance / Monte Carlo / sensitivity set-ups)
 //     "instruments"?: { scope?, dmm? }                     (opaque JSON objects)
+//     "pcb"?: <nexus.pcb v1 board document, validated by lib/nexus/pcb/model.ts> (Cycle 4; optional, so every
+//             earlier v3 file stays valid unchanged)
 //     "results"?: [{ kind, electricalKey, savedAt, data }] (at most one per kind) }
 //
 // Saved results carry the circuit's electrical key at save time (lib/nexus/sim/dc.ts electricalKey); a result whose
@@ -22,6 +25,7 @@ import { emptyDoc, type CircuitDoc } from "../circuit/model.ts";
 import { specOf } from "../circuit/parts.ts";
 import { PROJECT_SCHEMA, migrateV1, validateCircuitDoc, type ProjectV2 } from "../circuit/project.ts";
 import { electricalKey } from "../sim/dc.ts";
+import { validatePcbDoc, type PcbDoc } from "../pcb/model.ts";
 
 export const PROJECT_VERSION_V3 = 3 as const;
 
@@ -46,7 +50,7 @@ export type JsonObject = { readonly [k: string]: unknown };
 export type FirmwareFile = { readonly path: string; readonly content: string; readonly kind: FirmwareKind };
 export type Firmware = { readonly board: FirmwareBoard; readonly files: ReadonlyArray<FirmwareFile>; readonly activeFile?: string };
 export type LogicDoc = JsonObject & { readonly schema: "nexus.logic"; readonly version: number };
-export type Analyses = { readonly dc?: JsonObject; readonly ac?: JsonObject; readonly tran?: JsonObject; readonly digital?: JsonObject; readonly active?: AnalysisKind };
+export type Analyses = { readonly dc?: JsonObject; readonly ac?: JsonObject; readonly tran?: JsonObject; readonly digital?: JsonObject; readonly advanced?: JsonObject; readonly active?: AnalysisKind };
 export type Instruments = { readonly scope?: JsonObject; readonly dmm?: JsonObject };
 export type SavedResult = { readonly kind: AnalysisKind; readonly electricalKey: string; readonly savedAt: string; readonly data: unknown };
 
@@ -70,6 +74,8 @@ export type ProjectV3 = {
   readonly analyses?: Analyses;
   readonly instruments?: Instruments;
   readonly results?: ReadonlyArray<SavedResult>;
+  /** The project's two-layer board, synced from `circuit` (Cycle 4). */
+  readonly pcb?: PcbDoc;
 };
 
 export const LIMITS = {
@@ -172,12 +178,13 @@ export function validateProjectV3(d: unknown): string[] {
       for (const [k, v] of Object.entries(d.analyses)) {
         if (k === "active") {
           if (!oneOf(ANALYSIS_KINDS, v)) e.push(`analyses.active must be one of ${listText(ANALYSIS_KINDS)}`);
-        } else if (oneOf(ANALYSIS_KINDS, k)) {
+        } else if (oneOf(ANALYSIS_KINDS, k) || k === "advanced") {
           if (v !== undefined) opaqueObject(v, `analyses.${k}`, e);
         } else e.push(`analyses.${k} is not a known analysis`);
       }
     }
   }
+  if (d.pcb !== undefined) for (const m of validatePcbDoc(d.pcb)) e.push(`pcb: ${m}`);
   if (d.instruments !== undefined) {
     if (!isObj(d.instruments)) e.push("instruments must be an object");
     else
@@ -261,10 +268,11 @@ export function canonical(d: ProjectV3): ProjectV3 {
     ...(d.analyses !== undefined ? { analyses: d.analyses } : {}),
     ...(d.instruments !== undefined ? { instruments: d.instruments } : {}),
     ...(d.results !== undefined ? { results: d.results } : {}),
+    ...(d.pcb !== undefined ? { pcb: d.pcb } : {}),
   };
 }
 
-const KNOWN = new Set(["schema", "version", "id", "name", "description", "createdAt", "updatedAt", "generator", "category", "difficulty", "tags", "favorite", "notes", "circuit", "logic", "firmware", "analyses", "instruments", "results"]);
+const KNOWN = new Set(["schema", "version", "id", "name", "description", "createdAt", "updatedAt", "generator", "category", "difficulty", "tags", "favorite", "notes", "circuit", "logic", "firmware", "analyses", "instruments", "results", "pcb"]);
 
 // ---------- Construction and migration ----------
 

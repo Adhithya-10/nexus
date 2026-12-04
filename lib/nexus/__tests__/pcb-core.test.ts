@@ -283,3 +283,19 @@ describe("PCB document and exports", () => {
     for (const f of allPcbExports(pcb, new Date(0))) if (f.filename.endsWith(".gbr") || f.filename.endsWith(".drl")) assert.equal(f.experimental, true);
   });
 });
+
+describe("project format v3 with a board", () => {
+  test("a project without a board is still valid; a board round-trips; an invalid board is rejected with its path", async () => {
+    const { newProjectV3, parseProjectFile, validateProjectV3, canonical } = await import("../projects/format.ts");
+    const { circuit, pcb } = led();
+    const base = newProjectV3({ name: "LED board", circuit }, new Date("2026-01-01T00:00:00Z"));
+    assert.deepEqual(validateProjectV3(base), []);
+    const withBoard = canonical({ ...base, pcb, analyses: { advanced: { sweeps: [] } } });
+    assert.deepEqual(validateProjectV3(withBoard), []);
+    const back = parseProjectFile(JSON.stringify(withBoard));
+    assert.ok(back.ok);
+    if (back.ok) assert.deepEqual(back.project.pcb, pcb);
+    const broken = { ...withBoard, pcb: { ...pcb, units: "mil" } };
+    assert.ok(validateProjectV3(broken).some((m) => m.startsWith("pcb: ")));
+  });
+});
