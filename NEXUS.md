@@ -1,12 +1,10 @@
 # NEXUS — engineering notes
 
-NEXUS is an electronics engineering workspace built around **Learn · Build · Simulate**. This file records the architecture, what is complete, how it was verified, and what remains. Last updated: Development Cycle 3 (Phases 8–10, verified 2026-12-04).
+NEXUS is an electronics engineering workspace built around **Learn · Build · Simulate**. This file records the architecture, what is complete, how it was verified, and what remains. Last updated: Cycle 3 completion pass (Phases 8–10 finished and verified, 2026-12-04).
 
 ## Resume point
 
-Cycle 3 (Phases 8–10) is complete and verified. Checkpoints: 9426755 (Phase 8 engines), 8f8add0 (Phase 9), 555c07e (Phase 10 M1–M3), 594847f (Phase 8 UX, Build integration, Phase 10 M4–M5), then the final notes commit. 360/360 tests, tsc clean, `next build` OK (46 static pages). Phase 11 has not been started.
-
-**Cycle 3 completion pass (in progress).** Order: M1 transient Web Worker (progress, Cancel, stale-run guard) → M2 `/embedded?example=` + hub links → M3 transistors in AC (hybrid-π at the DC point) and transient (Newton on the DC equations) → M4 numerical reference tests → M5 browser end-to-end → M6 regression and notes. Each milestone is committed on its own; resume from the first one without a commit. Done: M1 172435f, M2 5ae39eb, M3 7516bfb, M4 (reference-cases.test.ts). Next: M5 browser end-to-end, then M6.
+Cycle 3 (Phases 8–10) is complete, including the completion pass. Checkpoints: 9426755, 8f8add0, 555c07e, 594847f (Cycle 3), then 172435f (M1 transient worker), 5ae39eb (M2 embedded deep links), 7516bfb (M3 transistors in AC and transient), 264169d (M4 reference cases), and the final M5/M6 commit. 392/392 tests, tsc clean, `next build` OK (46 static pages). **Phase 11 has not been started.**
 
 ## Stack and constraints
 
@@ -28,6 +26,7 @@ Cycle 3 (Phases 8–10) is complete and verified. Checkpoints: 9426755 (Phase 8 
 | `/components/[slug]` | `app/components/[slug]/page.tsx` | Next route, 21 static params |
 | `/toolkit` (`?tool=<id>`) | `components/originkit/app-toolkit.tsx` | site.json page |
 | `/projects` | `components/originkit/app-projects.tsx` | site.json page |
+| `/embedded` (`?example=<id>&project=<id>`) | `components/originkit/app-embedded.tsx` | site.json page |
 
 **Decision.** The builder's page system is one level deep, so lesson and component detail pages are ordinary Next.js routes. They use the same shell and build statically, but the builder doesn't list them as pages.
 
@@ -64,6 +63,7 @@ lib/nexus/                 pure TypeScript: no React, no DOM, SI units throughou
     devices.ts             BJT (Ebers–Moll transport, Early effect) and MOSFET (level-1 square law) equations + Jacobians
     complex.ts ac.ts       complex LU; AC small-signal MNA, sweeps, Bode, −3 dB and peak finders, impedance
     transient.ts           time-domain MNA: BE/trapezoidal companion models, breakpoints, Newton with step halving
+    tran-run.ts            worker protocol, point/memory limits, latest-run gate (worker: ui/simulate-app/tran.worker.ts)
     measure.ts             Vpk, Vpp, Vrms, Vavg, frequency/period of sampled traces
   digital/                 Phase 8: 4-state (0/1/X/Z) event-driven logic engine, truth tables, examples
   projects/                Phase 10: v3 format + migration, library, snapshots, engineering templates, export and report
@@ -168,6 +168,24 @@ components/originkit/ui/
 - **Templates:** LED, voltage divider, Wheatstone bridge, NPN LED switch, RC charging, RC low-pass, series RLC, full adder (logic) and Arduino blink (firmware). Each has notes, its governing equation and analysis settings.
 - **Export:** project JSON, BOM CSV, SPICE, schematic SVG and PNG, firmware files and bundle, notes (.md), simulation configs (JSON), waveform and Bode CSV, and an engineering report (Markdown or printable HTML: parts, netlist, DC results computed fresh, diagnostics, assumptions, configs, stale-result flags, firmware summary).
 
+**Completion pass (after the Cycle 3 checkpoint)**
+- **Transient in a Web Worker** (`sim/tran-run.ts`, `ui/simulate-app/use-tran-run.ts`, `tran.worker.ts`): the page stays responsive during a run.
+  - Live progress bar (fraction of simulated time) and Cancel. Cancel terminates the worker (a solve in progress can't read messages) and discards that run; the previous completed trace stays, flagged "Settings changed".
+  - Limits checked before anything is allocated: 200,000 steps in a worker, 100,000 in the page, 64 MB of estimated trace memory, a 60 s compute budget (1 s in the page). A run that reaches the budget returns a partial trace marked at its stop time.
+  - A run gate gives each run an id; messages from an older or cancelled run are ignored, so a stale result never replaces a newer one. The worker is terminated on unmount.
+  - Failures are shown in words: invalid settings, limits, a worker error, or a result that couldn't be read.
+  - If the worker fails before its first message (e.g. a host that rewrites `Worker` and drops Turbopack's bootstrap hash, as the OriginKit test browser does), that run and later ones fall back to the page automatically.
+- **Embedded deep links** (`embedded/link.ts`): `/embedded?example=<id>&project=<id>`.
+  - An unknown example or invalid project id shows a notice and is ignored.
+  - A reload keeps the user's edits to a linked example, and the address follows the example in use.
+  - A Project Hub project seeds the workspace from its saved firmware on first open, and firmware edits are written back to the project.
+  - The Arduino blink template's "Open in Embedded" and the project details' "Open in Embedded" (projects with firmware) use these links.
+- **Transistors in AC and transient.**
+  - AC stamps each transistor's 3×3 terminal Jacobian at the DC operating point. This is the low-frequency hybrid-π model (g_m, g_π, g_o; for a MOSFET g_m and g_ds) with no capacitances. The AC panel lists g_m, r_π and r_o per device.
+  - Transient solves the large-signal BJT and MOSFET equations by Newton at every time point, with the DC solver's pnjlim/fetlim limiting. Quasi-static: no charge storage.
+  - The 555, 74HC00, Uno and ESP32 are still rejected with a diagnostic.
+- **Bode marker:** My Build's default sweep now starts at 1 Hz (it started at 10 Hz, where a 2 kΩ/1 µF low-pass is already 0.068 dB down, which moved the relative −3 dB marker to 80.8 Hz instead of 79.6 Hz). A note now appears when the largest |H| is at the edge of the sweep.
+
 **Pre-flight**
 - No empty-circuit flash: the editor shows "Loading circuit…" until the project is restored.
 - Schematic and breadboard parts and wires are focusable, labelled buttons (Enter/Space select, arrows move, Shift ×5, R rotate, Delete), and the shortcuts dialog lists these keys.
@@ -175,7 +193,8 @@ components/originkit/ui/
 ## Verification
 
 - `node_modules/.bin/tsc --noEmit -p .`: **0 errors**.
-- `node --test 'lib/nexus/__tests__/*.test.ts'`: **360 tests, 360 pass, 0 fail**: 192 before Cycle 3 plus 168 new: transistors 19, AC 26, transient 23, digital 25, embedded runtime 14, embedded tools 9, project format 9, library 16, templates 17, measurements 10. The two old tests that used the 2N3904 as an unsupported part now use the 555. Use the glob form; Node 24 won't take the folder form.
+- `node --test 'lib/nexus/__tests__/*.test.ts'` (completion pass): **392 tests, 392 pass, 0 fail**, 65 suites, 1.5 s. New: transient run protocol 9, embedded links 8, AC transistors 8, transient transistors 4, reference cases 3; two older tests that used the NPN as an unsupported part now use the 555.
+- Cycle 3 checkpoint: **360 tests, 360 pass, 0 fail**: 192 before Cycle 3 plus 168 new: transistors 19, AC 26, transient 23, digital 25, embedded runtime 14, embedded tools 9, project format 9, library 16, templates 17, measurements 10. The two old tests that used the 2N3904 as an unsupported part now use the 555. Use the glob form; Node 24 won't take the folder form.
 
   | Area | Tests | What they cover |
   |---|---|---|
@@ -194,8 +213,44 @@ components/originkit/ui/
   | Projects v3 | 42 | v1/v2 → v3 migration preserves circuits; round trip; invalid and future files; stale results; library CRUD, search, filters, favourites, recent, trash; snapshots incl. failed restore; corrupt storage; templates solve to their key numbers; report contents |
   | Project files | 9 | Export/import round trip, invalid files, v1 → v2 migration, library save, autosave recovery, BOM CSV, SPICE export and validator |
 
+- `next build` (completion pass): **succeeds**, 46 static pages; the solver worker is emitted as its own chunk. Warnings only from builder-managed `originkit-seo.ts` file tracing.
 - `next build` (Cycle 3): **succeeds**, 46 static pages (adds `/embedded`). Cycle 2: **succeeds**. 39 static pages: 8 site pages, 21 component pages and 10 lesson pages.
   - Warnings come only from builder-managed files (`originkit-seo.ts` file tracing).
+- **Numerical reference cases** (`reference-cases.test.ts`, on the same example circuits Simulate opens; the transient through the worker handler):
+
+  | Case | Reference | NEXUS | Error | Tolerance |
+  |---|---|---|---|---|
+  | RC low-pass 1 kΩ/1 µF, f_c | 159.154943 Hz | 159.154943 Hz | 0 | — |
+  | \|H(f_c)\| | −3.0103000 dB | −3.0103000 dB | 4.4e-16 dB | 1e-9 rel |
+  | ∠H(f_c) | −45° | −45.0000000° | 0 | 1e-9 rel |
+  | −3 dB marker from the 50/decade sweep | 159.154943 Hz | 159.1550 Hz | 2.7e-7 rel | 1e-3 rel |
+  | RC charge 5 V, τ = 1 ms: V_C(1 ms) | 3.1606028 V | 3.1606020 V | 2.4e-7 rel | 1e-5 rel |
+  | V_C(5 ms) | 4.9663103 V | 4.9663103 V | 1.5e-9 rel | 1e-5 rel |
+  | Series RLC 10 mH/1 µF, f_0 | 1591.5494 Hz | 1591.5505 Hz (parabolic peak on 100/decade) | 6.4e-7 rel | 1e-4 rel |
+  | \|H(f_0)\|, ∠H(f_0) | 0 dB, 0° | −9.6e-16 dB, 0° | — | 1e-9 |
+
+  Transistors (`sim-ac-transistors`, `sim-tran-transistors`):
+  - NMOS common-source gain matches the closed-form square law to 1e-6 (g_m, g_ds checked).
+  - NMOS and NPN/PNP AC gains match the slope of two DC solves at ±1 mV to 2e-3.
+  - The NPN gain is within 1e-2 of the textbook hybrid-π formula.
+  - With no reactive parts the response is flat from 1 Hz to 100 MHz.
+  - A coupling capacitor gives its 1/(2πRC) corner to 1e-3.
+  - Transient: steady state equals the DC point to 1e-6 V. A 1 mV sine is amplified by the AC gain to 2e-3. A MOSFET switch's on-state matches the triode closed form to 1e-6, and the RC charge after turn-off matches to 1e-4. A pulse train through the NPN LED switch converges at every edge.
+  - Digital truth tables and firmware timing are covered by the existing exact tests (Digital 25, Embedded 23).
+- **Browser end-to-end (completion pass, Playwright on the dev preview):**
+  1. Build: opened the RC low-pass and changed R1 to 2 kΩ in the inspector; the autosave holds it.
+  2. Simulate, My Build: AC −3 dB marker at **79.6 Hz, −45.0°** (2 kΩ/1 µF: 79.577 Hz), after the default-sweep fix above. DC panel ran (0 V: the example's V1 is 0 V DC).
+  3. Transient, My Build: a 0→5 V step on V1 ran in the worker (5,001 points, 9.3 ms).
+  4. Downloaded **scope CSV** (5,002 lines): VOUT(2 ms) = 3.1606026 V, VOUT(4 ms) = 4.3233235 V (exact 3.1606028 V and 4.3233236 V for τ = 2 ms).
+  5. Downloaded **Bode CSV** (82 lines): −3.0024 dB and −44.95° at 79.43 Hz.
+  6. Saved in Build; after a reload R1 is still 2 kΩ. The project appears in the hub.
+  7. Downloaded the **engineering report** (Markdown 3.8 kB, HTML 8.7 kB with 6 tables): parts list with R1 2 kΩ, netlist, a freshly computed DC point, assumptions and firmware sections.
+  8. **Versions:** saved "E2E before rename", renamed the project, restored the version: the name came back and an automatic "Before restore" copy was kept.
+  9. **Export/import:** the exported `.nexus.json` (schema nexus.project v3, R1 = 2000 Ω) imported as a separate copy, with a notice that the id already existed.
+  10. **Embedded:** `/embedded?example=uno-serial` ran and printed "Hello, NEXUS". An invalid example showed its warning. The Arduino blink template → Open in Embedded seeded from the project, and a `sketch.ino` edit was saved into the hub project and kept after a reload. Choosing ESP32 disabled Run and showed "Source only".
+  11. **Worker:** a 200,000-step run reported 15 progress updates, the page kept rendering frames, and it finished in 93 ms in the worker. Cancel right after Run stopped at 25 % and kept the previous trace. In the OriginKit test browser (whose `Worker` wrapper drops the bootstrap hash) the run fell back to the page and completed.
+  12. **Layouts:** `/`, `/simulate` (transient, AC), `/embedded`, `/projects` and `/build` at 768 px and 390 px have no horizontal overflow and no console errors. Desktop was used for steps 1–11.
+  13. **Reduced motion:** the homepage's 7 infinite CSS animations go to 0 and the hero headline stays fully visible. Canvas loop pausing was not confirmed by this check (the generator scope's canvas didn't change over 1 s even without reduced motion in headless Chrome).
 - Browser checks (Cycle 3):
   - `/simulate?lab=ac`, series RLC: peak 0.00 dB at 1.59 kHz, −3 dB at 1.51 and 1.67 kHz, Q ≈ 10.000. RC low-pass marker at 159.15 Hz.
   - `/simulate?lab=tran`, RC charge: CH1 4.966 V at 5 ms, average 4.006 V (analytic 4.0067 V), 5,001 points in 6 ms.
@@ -221,31 +276,30 @@ components/originkit/ui/
 
 ## Known limitations
 
-- **Transistors are DC only.** AC and transient analysis reject them with a diagnostic; there is no small-signal hybrid-π linearisation and no junction or gate capacitance. Models leave out gain roll-off, leakage, series resistance, breakdown, temperature and body effects. ngspice wasn't available, so there is no external cross-check.
+- **Transistors have no capacitances.** AC uses the low-frequency hybrid-π conductances at the DC point, so a stage's gain never rolls off by itself. Transient is quasi-static: no storage time, Miller plateau or switching delay beyond the circuit's own R, C and L. The models also leave out leakage, series resistance, breakdown, temperature and body effect. ngspice wasn't available, so there is no external cross-check; verification is analytical, finite differences and self-consistency (DC = transient steady state, AC gain = transient small-signal gain).
 - **Design-only parts.** 555, 74HC00, Arduino Uno and ESP32 can be placed in Build but have no circuit model. Firmware runs in `/embedded`, not inside a Build circuit, and there is no analog↔digital or MCU↔circuit coupling.
-- **Transient:** fixed step on the output grid (no error-based step control). Backward Euler visibly damps oscillating circuits. The UI run is synchronous with point and time caps (no progress bar or Cancel). An ideal switch interrupting an inductor reports a ~1e10 V spike with a warning.
+- **Transient:** fixed step on the output grid (no error-based step control). Backward Euler visibly damps oscillating circuits. Runs happen in a Web Worker with progress and Cancel; Cancel discards the run (no partial trace on Cancel; a partial trace only when the compute budget is reached). An ideal switch interrupting an inductor reports a ~1e10 V spike with a warning.
 - **AC:** one singular frequency fails the whole sweep. Diodes have no capacitance. Single-input helpers need exactly one AC source.
 - **Digital:** examples only (no gate editor yet); no setup or hold timing.
-- **Embedded:** Uno only, with no in-browser compiler (import .hex built elsewhere). Bundled firmware is hand-assembled; the `.ino` is reference source. ESP32 and Pico are source only. `/embedded` has no deep link to a given example.
+- **Embedded:** Uno only, with no in-browser compiler (import .hex built elsewhere). Bundled firmware is hand-assembled; the `.ino` is reference source. ESP32 and Pico are source only. Firmware in the hub is saved from `/embedded` only when opened with `?project=`.
 - **Projects:** local to this browser; no cloud or collaboration. The report shows stale saved results as flagged without their values.
 - The homepage RC analyser remains a closed-form model.
 - **Diode and LED models** are Shockley fits through one datasheet point (no series resistance, breakdown or temperature); they are validated against a numerical reference, not against SPICE output.
 - **Schematic routing:** connections made on the breadboard appear in the schematic as dashed unrouted links; there is no auto-router.
 - **Schematic accessibility:** breadboard parts are exposed to screen readers as buttons; schematic parts are not yet individually focusable.
-- **Load flash:** on a slow first load the editor briefly shows an empty "Untitled circuit" before the saved project is restored.
-- **No PCB, MCU code editor or emulation**, and projects live only in this browser (no accounts or cloud).
+- **No PCB**, and projects live only in this browser (no accounts or cloud).
 - The Cycle 1 series-loop preview on the homepage still models LEDs as fixed voltage drops.
 - **Component data** was written from datasheet knowledge without fetching each datasheet in this cycle. Every part has `verify` items to check before relying on edge values. DHT11, HC-SR04 and SG90 have no published absolute maximum ratings, and the pages say so.
 - **Lesson facts written from memory**, not yet checked against sources: the 1N4007 rating, 74HCT V_IH, the 2N7000 V_GS(th) range, the 2N3904 hFE range, and LED V_f ranges (labelled typical).
 - **Narrow lab column:** with both side panels open at 1280–1440 px, lesson lab figures render small (about 9 px text). Collapsing the properties panel (`]`) fixes it.
 - **Small pinout labels:** on 390 px phones the ESP32 and Pico drawings have very small labels; the pin table underneath carries the same detail.
-- **Not visually checked:** reduced-motion and motion-gate pausing (code-reviewed only). Some DSP and comms demos (sampling, PM, ASK, BPSK) were checked by their numbers, not by eye.
+- **Not fully checked:** reduced motion is browser-checked for CSS animations and the hero (completion pass); canvas loop pausing and the motion gate are code-reviewed only. Some DSP and comms demos (sampling, PM, ASK, BPSK) were checked by their numbers, not by eye.
 - **Lint:** the project has no ESLint configuration, so no lint step was run.
 - **Detail routes in the builder:** `capture_preview` and the builder's page list don't cover `/learn/<slug>` and `/components/<id>`.
 - **Toolkit unit switching:** changing a unit keeps the typed number (4.7 kΩ → 4.7 Ω) rather than converting the value.
 
 ## Outstanding work and readiness
 
-- **Phase 11+ (not started):** transistor small-signal and transient models; a Web Worker with progress and Cancel for long transient runs; adaptive step control; a gate-level editor and mixed-signal coupling; Uno firmware connected to Build circuits (GPIO driving the DC/transient engine); RP2040 via rp2040js with UF2 import; PCB.
-- **Polish:** dragging scope cursors; an `/embedded?example=` deep link; showing saved result values in the report; schematic auto-routing of breadboard links.
+- **Phase 11+ (not started):** transistor junction and gate capacitances (charge storage); adaptive step control; a gate-level editor and mixed-signal coupling; Uno firmware connected to Build circuits (GPIO driving the DC/transient engine); RP2040 via rp2040js with UF2 import; PCB.
+- **Polish:** dragging scope cursors; transistor AC/transient examples in the Simulate pickers (they run from My Build today); showing saved result values in the report; schematic auto-routing of breadboard links.
 - **Data:** verify the flagged component fields against manufacturer datasheets.

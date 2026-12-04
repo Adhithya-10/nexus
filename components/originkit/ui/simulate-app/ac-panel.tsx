@@ -29,7 +29,7 @@ function defaults(doc: CircuitDoc | null, template: string | null): Cfg {
   }
   const srcs = (doc?.parts ?? []).filter((p) => p.kind === "vsource" || p.kind === "isource").map((p) => p.ref);
   const nets = netNames(doc).filter((n) => n !== "0");
-  return { kind: "log", start: 10, stop: 100e3, points: 20, source: srcs[0] ?? "", out: nets.find((n) => /out/i.test(n)) ?? nets[nets.length - 1] ?? "", ref: "0" };
+  return { kind: "log", start: 1, stop: 100e3, points: 20, source: srcs[0] ?? "", out: nets.find((n) => /out/i.test(n)) ?? nets[nets.length - 1] ?? "", ref: "0" };
 }
 
 export default function AcPanel({ example, onExample }: { example: string | null; onExample: (id: string) => void }) {
@@ -313,6 +313,9 @@ function Bode({ data, label }: { data: BodeD; label: string }) {
         {markerText.length ? markerText.map((t) => <li key={t}>{t}</li>) : <li className="text-[var(--muted)]">No −3 dB crossing or resonance inside the sweep.</li>}
         {q !== null && <li>Bandwidth {fLabel(cross[1] - cross[0])} · Q ≈ {q.toFixed(3)}</li>}
         <li className="text-[var(--muted)]">−3 dB is measured 3.0103 dB below the largest |H| in the sweep ({peak ? `${peak.magDb.toFixed(3)} dB` : "—"}).</li>
+        {peak?.atEdge && Math.abs(peak.magDb) > 0.01 && (
+          <li className="text-[var(--gold)]">The largest |H| is at the edge of the sweep, so the flat passband may lie outside it and this −3 dB point is relative to {peak.magDb.toFixed(3)} dB. Widen the sweep for the true corner.</li>
+        )}
       </ul>
     </div>
   );
