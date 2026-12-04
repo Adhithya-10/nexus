@@ -66,3 +66,6 @@ export const IconReset = (p: P) => (
 export const IconCheck = (p: P) => (
   <svg {...base(p)}><path d="m4 10.5 4 4 8-9" /></svg>
 );
+export const IconEmbedded = (p: P) => (
+  <svg {...base(p)}><path d="M7 6 3 10l4 4M13 6l4 4-4 4M11 4.5 9 15.5" /></svg>
+);

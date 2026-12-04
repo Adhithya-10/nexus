@@ -31,13 +31,14 @@ import {
   IconSettings,
   IconSidebar,
   IconSimulate,
+  IconEmbedded,
 } from "./icons";
 import SearchPalette from "./search-palette";
 import SettingsDialog from "./settings-dialog";
 import { usePrefs, useReducedMotion } from "./store";
 
 export type Crumb = { label: string; href?: string };
-export type ShellSection = "workspace" | "learn" | "build" | "simulate" | "components" | "toolkit" | "projects";
+export type ShellSection = "workspace" | "learn" | "build" | "embedded" | "simulate" | "components" | "toolkit" | "projects";
 
 const MODES: { id: Mode; label: string; href: string; Icon: typeof IconLearn }[] = [
   { id: "learn", label: "Learn", href: "/learn", Icon: IconLearn },
@@ -49,6 +50,7 @@ const NAV: { id: ShellSection; label: string; href: string; Icon: typeof IconLea
   { id: "workspace", label: "Overview", href: "/workspace", Icon: IconGrid, group: "Workspace" },
   { id: "learn", label: "Learn", href: "/learn", Icon: IconLearn, group: "Modes" },
   { id: "build", label: "Build", href: "/build", Icon: IconBuild, group: "Modes" },
+  { id: "embedded", label: "Embedded", href: "/embedded", Icon: IconEmbedded, group: "Modes" },
   { id: "simulate", label: "Simulate", href: "/simulate", Icon: IconSimulate, group: "Modes" },
   { id: "components", label: "Components", href: "/components", Icon: IconChip, group: "Services" },
   { id: "toolkit", label: "Toolkit", href: "/toolkit", Icon: IconGauge, group: "Services" },
@@ -60,6 +62,7 @@ const MODE_OF: Record<ShellSection, Mode | null> = {
   learn: "learn",
   components: "learn",
   build: "build",
+  embedded: "build",
   projects: "build",
   simulate: "simulate",
   toolkit: null,
