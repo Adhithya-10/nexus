@@ -6,7 +6,7 @@ NEXUS is an electronics engineering workspace built around **Learn · Build · S
 
 Cycle 3 (Phases 8–10) is complete and verified. Checkpoints: 9426755 (Phase 8 engines), 8f8add0 (Phase 9), 555c07e (Phase 10 M1–M3), 594847f (Phase 8 UX, Build integration, Phase 10 M4–M5), then the final notes commit. 360/360 tests, tsc clean, `next build` OK (46 static pages). Phase 11 has not been started.
 
-**Cycle 3 completion pass (in progress).** Order: M1 transient Web Worker (progress, Cancel, stale-run guard) → M2 `/embedded?example=` + hub links → M3 transistors in AC (hybrid-π at the DC point) and transient (Newton on the DC equations) → M4 numerical reference tests → M5 browser end-to-end → M6 regression and notes. Each milestone is committed on its own; resume from the first one without a commit.
+**Cycle 3 completion pass (in progress).** Order: M1 transient Web Worker (progress, Cancel, stale-run guard) → M2 `/embedded?example=` + hub links → M3 transistors in AC (hybrid-π at the DC point) and transient (Newton on the DC equations) → M4 numerical reference tests → M5 browser end-to-end → M6 regression and notes. Each milestone is committed on its own; resume from the first one without a commit. Done: M1 172435f, M2 5ae39eb, M3 7516bfb, M4 (reference-cases.test.ts). Next: M5 browser end-to-end, then M6.
 
 ## Stack and constraints
 
