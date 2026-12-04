@@ -128,12 +128,12 @@ function PinGrid({ pins, onPin, active }: { pins: ReadonlyArray<PinSnapshot>; on
                 type="button"
                 onClick={() => onPin(p.name)}
                 title={`${p.name} (P${p.port}${p.bit}): ${t.title}`}
-                aria-label={`${p.name}, port ${p.port} bit ${p.bit}: ${t.title}`}
                 aria-pressed={active === p.name}
                 className={`flex w-full cursor-pointer flex-col items-start rounded-[6px] border px-1.5 py-1 text-left ${t.tone} aria-pressed:outline aria-pressed:outline-1 aria-pressed:outline-[var(--fg)]/60`}
               >
                 <span className={`${mono} text-[11px] text-[var(--fg)]`}>{p.name}</span>
                 <span className={`${mono} text-[10.5px] tabular-nums`}>{t.text}</span>
+                <span className="sr-only">{`, port ${p.port} bit ${p.bit}: ${t.title}`}</span>
               </button>
             </li>
           );

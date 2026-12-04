@@ -45,7 +45,7 @@ function Schematic({ R, C, hover, setHover }: { R: number; C: number; hover: Par
   });
   const wire = "rgba(154,164,182,0.7)";
   return (
-    <svg viewBox="0 0 340 210" className="mx-auto block h-auto w-full max-w-[420px]" role="img" aria-label={`Schematic: input source through resistor R ${si(R, "Ω")} to the output node, capacitor C ${si(C, "F")} from the output to ground. CH1 probes Vin, CH2 probes Vout.`}>
+    <svg viewBox="0 0 340 210" className="mx-auto block h-auto w-full max-w-[420px]" role="group" aria-label={`Schematic: input source through resistor R ${si(R, "Ω")} to the output node, capacitor C ${si(C, "F")} from the output to ground. CH1 probes Vin, CH2 probes Vout.`}>
       <g fill="none" stroke={wire} strokeWidth="1.5" strokeLinecap="round">
         <path d="M40 70 V40 H110 M190 40 H300 M240 40 V95 M240 115 V160 M40 110 V160 H240" />
         <path d="M232 160 H248 M235 166 H245 M238 172 H242" />

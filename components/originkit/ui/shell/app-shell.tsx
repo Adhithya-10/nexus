@@ -132,6 +132,19 @@ export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspe
   const [prefs, setPrefs] = usePrefs();
   const reduced = useReducedMotion();
   const [drawer, setDrawer] = useState(false);
+  // The phone drawer is a modal: focus its Close button on open and return focus to the menu button on close.
+  const drawerOpener = useRef<HTMLButtonElement>(null);
+  const drawerClose = useRef<HTMLButtonElement>(null);
+  const drawerWasOpen = useRef(false);
+  useEffect(() => {
+    if (drawer) {
+      drawerWasOpen.current = true;
+      window.setTimeout(() => drawerClose.current?.focus(), 0);
+    } else if (drawerWasOpen.current) {
+      drawerWasOpen.current = false;
+      drawerOpener.current?.focus();
+    }
+  }, [drawer]);
   const [sheet, setSheet] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -222,6 +235,7 @@ export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspe
           <button
             type="button"
             className={`${iconBtn} inline-flex lg:hidden`}
+            ref={drawerOpener}
             aria-label="Open navigation"
             aria-expanded={drawer}
             aria-controls="nx-drawer"
@@ -287,11 +301,12 @@ export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspe
             type="button"
             onClick={() => setSearchOpen(true)}
             className="flex h-9 cursor-pointer items-center gap-[var(--space-2)] rounded-[var(--radius-sm)] border border-[var(--border)] bg-[#03060c] px-[var(--space-3)] text-[13px] text-[var(--muted)] transition-colors hover:border-[#2a3550] hover:text-[var(--fg)] max-sm:w-9 max-sm:justify-center max-sm:px-0"
-            aria-label="Search lessons, components and tools"
           >
             <IconSearch width={16} height={16} />
             <span className="hidden lg:inline">Search</span>
-            <kbd className="hidden rounded border border-[var(--border)] px-1.5 font-[family-name:var(--font-mono)] text-[10px] text-[var(--muted)] lg:inline">⌘K</kbd>
+            <span className="sr-only lg:hidden">Search</span>
+            <span className="sr-only"> lessons, components and tools</span>
+            <kbd aria-hidden="true" className="hidden rounded border border-[var(--border)] px-1.5 font-[family-name:var(--font-mono)] text-[10px] text-[var(--muted)] lg:inline">⌘K</kbd>
           </button>
           <button type="button" className={`${iconBtn} inline-flex`} aria-label="Workspace settings" onClick={() => setSettingsOpen(true)}>
             <IconSettings />
@@ -391,7 +406,7 @@ export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspe
           >
             <div className="flex items-center justify-between">
               <span className="px-[var(--space-2)] font-[family-name:var(--font-display)] text-[14px] font-semibold tracking-[0.3em]">NEXUS</span>
-              <button type="button" className={`${iconBtn} inline-flex`} aria-label="Close navigation" onClick={() => setDrawer(false)}>
+              <button ref={drawerClose} type="button" className={`${iconBtn} inline-flex`} aria-label="Close navigation" onClick={() => setDrawer(false)}>
                 <IconClose />
               </button>
             </div>

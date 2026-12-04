@@ -114,7 +114,7 @@ function Toolbar({ e, onCompile, onImport, onExample, onAssemble }: { e: Embedde
         <IAsm />
         <span className="hidden md:inline">Assemble</span>
       </TB>
-      <TB label="Import a .hex firmware file" onClick={onImport}>
+      <TB label="Import .hex firmware file" onClick={onImport}>
         <IUpload />
         <span className="hidden md:inline">Import .hex</span>
       </TB>

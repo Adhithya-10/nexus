@@ -1168,7 +1168,10 @@ const PartsLayer = memo(function PartsLayer({ doc, placementOf, selParts, focusI
               style={{ cursor: "grab", outline: "none", opacity: lift ? 0.92 : 1, filter: lift ? "drop-shadow(0 6px 6px rgba(0,0,0,0.6))" : undefined }}
             >
               <rect className="nxbb-hit" x={box[0] - 0.15} y={box[1] - 0.15} width={box[2] - box[0] + 0.3} height={box[3] - box[1] + 0.3} rx={0.3} fill="transparent" stroke="transparent" strokeWidth={0.06} />
-              <PartArt part={p} brightness={r?.brightness} current={p.kind === "vsource" ? r?.i : undefined} />
+              {/* The drawing's own labels repeat what the part's name says; hidden so screen readers hear the name once. */}
+              <g aria-hidden="true">
+                <PartArt part={p} brightness={r?.brightness} current={p.kind === "vsource" ? r?.i : undefined} />
+              </g>
               {selected && (
                 <rect x={box[0] - 0.25} y={box[1] - 0.25} width={box[2] - box[0] + 0.5} height={box[3] - box[1] + 0.5} rx={0.35} fill="rgba(34,211,238,0.06)" stroke={BB_COLOURS.accent} strokeWidth={0.08} pointerEvents="none" />
               )}

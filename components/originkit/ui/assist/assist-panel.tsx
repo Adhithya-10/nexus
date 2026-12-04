@@ -8,7 +8,8 @@
 // "Apply change" hands the new document to the editor (one undo step). Questions are answered from the same engine;
 // unsupported questions are answered as unsupported. History is kept in this browser only.
 
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
+import { useModalFocus } from "../shared/modal-focus";
 
 import { ask, circuitHealth, diagnose, previewChange, suggestQuestions, LOCAL_PROVIDER, type AcContext, type Answer, type Finding, type Level, type ProposedChange, type TranContext } from "@/lib/nexus/assist";
 import type { CircuitDoc } from "@/lib/nexus/circuit/model";
@@ -374,9 +375,11 @@ function AnswerCard({ a, q, level, refOf, onReview, onHighlight }: { a: Answer; 
 
 function ReviewDialog({ doc, change, onClose, onApply, applyElsewhere }: { doc: CircuitDoc; change: ProposedChange; onClose: () => void; onApply?: AssistPanelProps["onApply"]; applyElsewhere?: AssistPanelProps["applyElsewhere"] }) {
   const pv = useMemo(() => previewChange(doc, change), [doc, change]);
+  const modalRef = useRef<HTMLDivElement>(null);
+  useModalFocus(modalRef, onClose);
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-black/60 p-4 backdrop-blur-[2px]" onPointerDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="as-review-title" className="instrument flex max-h-[86dvh] w-full max-w-[560px] flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-black/60 p-4 backdrop-blur-[2px]" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="as-review-title" className="instrument flex max-h-[86dvh] w-full max-w-[560px] flex-col overflow-hidden">
         <div className="flex h-11 shrink-0 items-center justify-between border-b border-[var(--border)] pl-4 pr-2">
           <h2 id="as-review-title" className="m-0 font-[family-name:var(--font-mono)] text-[11px] font-normal uppercase tracking-[0.14em] text-[var(--muted)]">
             Review proposed change

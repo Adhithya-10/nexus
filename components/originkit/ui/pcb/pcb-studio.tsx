@@ -8,6 +8,7 @@
 // only when copper actually joins the pads. Views (routing, top, bottom, realistic) all draw the same document.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { useModalFocus } from "../shared/modal-focus";
 
 import type { CircuitDoc } from "@/lib/nexus/circuit/model";
 import { specOf } from "@/lib/nexus/circuit/parts";
@@ -943,6 +944,8 @@ function Exports({ doc, drcErrors, say, projectId }: { doc: PcbDoc; drcErrors: n
 }
 
 function SyncDialog({ report, onClose }: { report: SyncReport; onClose: () => void }) {
+  const modalRef = useRef<HTMLDivElement>(null);
+  useModalFocus(modalRef, onClose);
   const rows: Array<[string, string[]]> = [
     ["Added", report.added.map((a) => `${a.ref} (${a.footprint})`)],
     ["Removed", report.removed.map((a) => a.ref)],
@@ -954,8 +957,8 @@ function SyncDialog({ report, onClose }: { report: SyncReport; onClose: () => vo
     ["Not placed", report.unassigned.map((u) => `${u.ref}: ${u.reason}`)],
   ];
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-black/60 p-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="sync-title" className="instrument flex max-h-[80dvh] w-full max-w-[520px] flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-black/60 p-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="sync-title" className="instrument flex max-h-[80dvh] w-full max-w-[520px] flex-col overflow-hidden">
         <div className="flex h-11 items-center justify-between border-b border-[var(--border)] pl-4 pr-2">
           <h2 id="sync-title" className="m-0 font-[family-name:var(--font-mono)] text-[11px] font-normal uppercase tracking-[0.14em] text-[var(--muted)]">Circuit → board sync</h2>
           <button type="button" className={btn} onClick={onClose} autoFocus>Close</button>

@@ -174,8 +174,8 @@ export default function Toolbar({ ed, file }: { ed: EditorState; file: FileActio
         {swatches}
       </div>
 
-      <div className="mx-auto flex min-w-0 items-center" role="tablist" aria-label="Workspace view">
-        <div className="nx-seg p-[2px]!">
+      <div className="mx-auto flex min-w-0 items-center overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Workspace view">
+        <div className="nx-seg shrink-0 p-[2px]!">
           {TABS.map((t) => (
             <button
               key={t.v}
@@ -185,11 +185,12 @@ export default function Toolbar({ ed, file }: { ed: EditorState; file: FileActio
               aria-selected={ed.tab === t.v}
               aria-controls="nx-build-view"
               onClick={() => ed.setTab(t.v)}
+              onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
               title={`${t.label}  ${TABS.indexOf(t) + 1}`}
               className="h-7! px-2! text-[10.5px]! sm:px-3!"
             >
-              <span className="hidden @min-[640px]:inline">{t.label}</span>
-              <span className="@min-[640px]:hidden">{t.short}</span>
+              <span className="hidden @min-[1100px]:inline">{t.label}</span>
+              <span className="@min-[1100px]:hidden">{t.short}</span>
             </button>
           ))}
         </div>
@@ -231,11 +232,11 @@ export default function Toolbar({ ed, file }: { ed: EditorState; file: FileActio
       <TB label="Keyboard shortcuts" kbd="?" onClick={file.shortcuts} className="@max-[1220px]:hidden">
         <IKeyboard />
       </TB>
-      <label className="hidden cursor-pointer items-center gap-1.5 px-1 font-[family-name:var(--font-mono)] text-[10.5px] uppercase tracking-[0.1em] text-[var(--muted)] sm:flex" title="Re-run the DC analysis after every change">
+      <label className="hidden shrink-0 cursor-pointer items-center gap-1.5 px-1 font-[family-name:var(--font-mono)] text-[10.5px] uppercase tracking-[0.1em] text-[var(--muted)] @min-[900px]:flex" title="Re-run the DC analysis after every change">
         <input type="checkbox" className="accent-[var(--accent)]" checked={ed.prefs.auto} onChange={(e) => ed.setPrefs((p) => ({ ...p, auto: e.target.checked }))} />
         Auto
       </label>
-      <button type="button" className={primaryBtn} onClick={ed.run} disabled={ed.solving || ed.empty} title="Run DC analysis  ⌘↵">
+      <button type="button" className={`${primaryBtn} shrink-0`} onClick={ed.run} disabled={ed.solving || ed.empty} title="Run DC analysis  ⌘↵">
         <IPlay />
         <span className="hidden sm:inline">{ed.solving ? "Solving…" : "Run"}</span>
       </button>

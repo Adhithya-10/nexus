@@ -50,7 +50,7 @@ export default function DcPanel({ example, onExample }: { example: string | null
               <Diagnostics items={result.diagnostics} empty="No diagnostics: the operating point converged cleanly." />
               {result.ok && (
                 <>
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--accent)]" tabIndex={0} role="region" aria-label="Node voltages table">
                     <table className="w-full min-w-[280px] border-collapse">
                       <caption className="mb-1 text-left text-[12px] text-[var(--muted)]">Node voltages (to ground)</caption>
                       <thead>
@@ -69,7 +69,7 @@ export default function DcPanel({ example, onExample }: { example: string | null
                       </tbody>
                     </table>
                   </div>
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--accent)]" tabIndex={0} role="region" aria-label="Part results table">
                     <table className="w-full min-w-[560px] border-collapse">
                       <caption className="mb-1 text-left text-[12px] text-[var(--muted)]">Parts (V and I from the first to the second terminal; P absorbed, negative = delivering)</caption>
                       <thead>

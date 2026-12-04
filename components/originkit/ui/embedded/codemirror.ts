@@ -67,7 +67,7 @@ const intelHex = StreamLanguage.define<null>({
 });
 
 const style = HighlightStyle.define([
-  { tag: t.comment, color: "#6b7891", fontStyle: "italic" },
+  { tag: t.comment, color: "#7d8aa3", fontStyle: "italic" },
   { tag: [t.keyword, t.controlKeyword, t.modifier, t.definitionKeyword, t.moduleKeyword], color: "#a5a8ff" },
   { tag: t.operatorKeyword, color: "#22d3ee" },
   { tag: [t.typeName, t.standard(t.typeName)], color: "#67e8f9" },
@@ -150,7 +150,7 @@ export function createEditor(parent: HTMLElement, opts: { doc: string; lang: Lan
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     theme,
     placeholder("Empty file"),
-    EditorView.contentAttributes.of({ "aria-label": label }),
+    EditorView.contentAttributes.of({ "aria-label": label, "aria-description": "Tab indents. To leave the editor, press Escape, then Tab." }),
     EditorView.updateListener.of((u) => {
       if (u.docChanged && !silent) opts.onChange(u.state.doc.toString());
     }),

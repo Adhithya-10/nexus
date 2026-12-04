@@ -2,6 +2,7 @@
 
 // Small, dense controls for the Build editor: toolbar buttons, menus, badges, panel sections, readouts and icons.
 
+import { useModalFocus } from "../../shared/modal-focus";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type SVGProps } from "react";
 
 import type { SimSupport } from "@/lib/nexus/circuit/parts";
@@ -63,13 +64,17 @@ export type MenuItem = { label: string; hint?: string; onSelect: () => void; dis
 export function Menu({ label, trigger, items, align = "left", className = "" }: { label: string; trigger: ReactNode; items: ReadonlyArray<MenuItem>; align?: "left" | "right"; className?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        btnRef.current?.focus();
+      }
     };
     window.addEventListener("pointerdown", onDown);
     window.addEventListener("keydown", onKey);
@@ -88,7 +93,7 @@ export function Menu({ label, trigger, items, align = "left", className = "" }: 
   };
   return (
     <div ref={ref} className={`relative ${className}`}>
-      <button type="button" className={tbBtn} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} aria-label={label} title={label}>
+      <button ref={btnRef} type="button" className={tbBtn} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} aria-label={label} title={label}>
         {trigger}
       </button>
       {open && (
@@ -110,6 +115,8 @@ export function Menu({ label, trigger, items, align = "left", className = "" }: 
                 role="menuitem"
                 disabled={it.disabled}
                 onClick={() => {
+                  // Focus the menu button first, so a dialog this opens returns focus there when it closes.
+                  btnRef.current?.focus();
                   setOpen(false);
                   it.onSelect();
                 }}
@@ -221,16 +228,7 @@ export const fileSafe = (s: string) => s.trim().replace(/[^\w\-]+/g, "-").replac
 /** Modal dialog with backdrop, Escape to close and focus on open. */
 export function Dialog({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      prev?.focus?.();
-    };
-  }, [onClose]);
+  useModalFocus(ref, onClose);
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center bg-black/60 p-4 backdrop-blur-[2px]" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
