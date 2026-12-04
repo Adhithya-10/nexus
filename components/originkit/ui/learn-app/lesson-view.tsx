@@ -253,6 +253,14 @@ export default function LessonView({ slug }: { slug: string }) {
             </ul>
           </InspectorSection>
         )}
+        <InspectorSection title="Practise">
+          <p className="m-0 text-[12.5px] leading-relaxed text-[var(--muted)]">
+            Build a circuit and ask the assistant about it: it explains, diagnoses and checks your circuit from the solved results, on this device.
+          </p>
+          <Link href="/build?tab=assist" className="mt-[var(--space-2)] inline-flex min-h-9 items-center text-[13.5px] text-[var(--accent)] hover:underline">
+            Open the circuit assistant in Build →
+          </Link>
+        </InspectorSection>
         <InspectorSection title="Lesson">
           <PropRow label="Track" value={track?.label ?? meta.track} />
           <PropRow label="Level" value={level?.label ?? meta.level} />

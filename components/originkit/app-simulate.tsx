@@ -1,7 +1,7 @@
 "use client";
 
-// The /simulate workspace. Seven modes behind one switch:
-//   circuit analysis  dc | ac | tran | digital   (solved from a circuit: badge "Circuit simulation")
+// The /simulate workspace. Eight modes behind one switch:
+//   circuit analysis  dc | ac | tran | analysis | digital   (solved from a circuit: badge "Circuit simulation")
 //   instruments       scope | dsp | comms        (generated signals and educational models, as before)
 // Deep links: /simulate?lab=<mode>[&example=<template id>|my-build] for the analyses, and the unchanged
 // /simulate?lab=<scope|dsp|comms>&demo=<id> (lib/nexus/registry LABS, used by ⌘K search). No ?lab opens DC.
@@ -28,13 +28,19 @@ const DigitalLab = dynamic(() => import("@/components/originkit/ui/simulate/digi
   loading: () => <p className="m-0 text-[13px] text-[var(--muted)]">Loading the digital logic lab…</p>,
 });
 
-type AnalysisId = "dc" | "ac" | "tran" | "digital";
+const AnalysisLab = dynamic(() => import("@/components/originkit/ui/simulate-app/analysis/analysis-lab"), {
+  ssr: false,
+  loading: () => <p className="m-0 text-[13px] text-[var(--muted)]">Loading the analysis lab…</p>,
+});
+
+type AnalysisId = "dc" | "ac" | "tran" | "analysis" | "digital";
 type ModeId = AnalysisId | LabId;
 
 const ANALYSES: ReadonlyArray<{ id: AnalysisId; title: string; short: string; lead: string }> = [
   { id: "dc", title: "DC operating point", short: "DC", lead: "Modified nodal analysis of the circuit at rest: node voltages, branch currents, power and transistor regions, with the solver's diagnostics instead of guesses." },
   { id: "ac", title: "AC sweep", short: "AC", lead: "Small-signal frequency response by complex MNA: a Bode plot of magnitude and phase on a decade grid, with −3 dB and resonance markers found from the solved curve." },
   { id: "tran", title: "Transient", short: "Transient", lead: "Time-domain simulation with companion models (backward Euler or trapezoidal), shown on a circuit-driven oscilloscope with cursors, measurements and CSV export." },
+  { id: "analysis", title: "Advanced analysis", short: "Analysis", lead: "Parameter sweeps, tolerance corners, seeded Monte Carlo, sensitivity, standard-value optimisation and a power and thermal summary, each computed by re-solving the circuit with the DC, AC or transient solver." },
   { id: "digital", title: "Digital logic", short: "Digital", lead: "Event-driven simulation of ideal gates and flip-flops: toggle inputs, probe nets into a logic analyser and read the truth table." },
 ];
 const LAB_SHORT: Record<LabId, string> = { scope: "Signal generator", dsp: "DSP lab", comms: "Comms lab" };
@@ -152,6 +158,8 @@ function SimulateWorkspace() {
           <AcPanel example={example} onExample={onExample} />
         ) : mode === "tran" ? (
           <TranPanel example={example} onExample={onExample} />
+        ) : mode === "analysis" ? (
+          <AnalysisLab example={example} onExample={onExample} />
         ) : mode === "digital" ? (
           <DigitalLab />
         ) : mode === "scope" ? (

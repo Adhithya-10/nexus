@@ -241,7 +241,11 @@ export function useEditor() {
   );
 
   // ---------- Autosave and recovery ----------
+  // Runs once per editor: React's development double-run would otherwise notify twice and keep two recovered copies.
+  const booted = useRef(false);
   useEffect(() => {
+    if (booted.current) return;
+    booted.current = true;
     const store = storage();
     const auto = readAutosave(store);
     const params = new URLSearchParams(window.location.search);
