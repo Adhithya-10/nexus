@@ -7,15 +7,18 @@ NEXUS is an electronics engineering workspace built around **Learn · Build · S
 Baseline: 6425b2e, 192/192 tests, tsc clean, `next build` OK. Work is split into milestones that own disjoint files, so each can be checked and committed alone. Resume at the first unticked item; uncommitted files belong to the milestone that owns them.
 
 **Wave 1: engines and foundations (parallel)**
-- [ ] P0 Editor pre-flight: no empty-circuit flash; schematic parts keyboard/screen-reader reachable. Owns `ui/build/editor/{schematic-view,breadboard-view,editor}.tsx`, `use-editor.ts`
-- [ ] 8.M1 Transistors (NPN/PNP Ebers–Moll, NMOS/PMOS square-law) in DC. Owns `sim/dc.ts`, `sim/devices.ts`, `sim/spice.ts`, `circuit/parts.ts`, `circuit/templates.ts`, `ui/build/editor/{symbols.ts,bb-art.tsx}`
-- [ ] 8.M2 AC analysis (complex MNA, sweeps, Bode). Owns `sim/complex.ts`, `sim/ac.ts`, `circuit/templates-ac.ts`
-- [ ] 8.M3 Transient (companion models, BE/trapezoidal). Owns `sim/transient.ts`, `circuit/templates-tran.ts`
-- [ ] 8.M5 Digital logic engine + lab UI. Owns `lib/nexus/digital/*`, `ui/simulate/digital/*`
-- [ ] 9 Embedded workspace (editor, boards, AVR runtime evaluation, examples). Owns `lib/nexus/embedded/*`, `ui/embedded/*`, `app-embedded.tsx`
-- [ ] 10.M1–M3 Project format v3, library, snapshots. Owns `circuit/project.ts`, `lib/nexus/projects/*`, `ui/projects-app/*`, `app-projects.tsx`
+- [x] P0 Editor pre-flight: no empty-circuit flash; schematic parts keyboard/screen-reader reachable. Owns `ui/build/editor/{schematic-view,breadboard-view,editor}.tsx`, `use-editor.ts`
+- [x] 8.M1 Transistors (NPN/PNP Ebers–Moll, NMOS/PMOS square-law) in DC. Owns `sim/dc.ts`, `sim/devices.ts`, `sim/spice.ts`, `circuit/parts.ts`, `circuit/templates.ts`, `ui/build/editor/{symbols.ts,bb-art.tsx}`
+- [x] 8.M2 AC analysis (complex MNA, sweeps, Bode). Owns `sim/complex.ts`, `sim/ac.ts`, `circuit/templates-ac.ts`
+- [x] 8.M3 Transient (companion models, BE/trapezoidal). Owns `sim/transient.ts`, `circuit/templates-tran.ts`
+- [x] 8.M5 Digital logic engine + lab UI (lab component built, not yet on a page). Owns `lib/nexus/digital/*`, `ui/simulate/digital/*`
+- [x] 9 Embedded workspace (page /embedded, browser-verified: Blink toggles D13 every 500 ms emulated) (editor, boards, AVR runtime evaluation, examples). Owns `lib/nexus/embedded/*`, `ui/embedded/*`, `app-embedded.tsx`
+- [x] 10.M1–M3 Project format v3, library, snapshots (browser-verified: Build save mirrors into the hub, version save, duplicate, restore). Owns `circuit/project.ts`, `lib/nexus/projects/*`, `ui/projects-app/*`, `app-projects.tsx`
+
+Wave 1 checkpoint: commits 9426755 (Phase 8 engines), 8f8add0 (Phase 9), 555c07e (Phase 10 M1–M3). 333/333 tests, tsc clean.
 
 **Wave 2: integration**
+- [ ] Build: `?project=<id>` opens a hub project in the editor (Open in Build); toolbar hides the name before hydration (replace P0's style workaround); shortcuts dialog lists the part keys; `bb-geometry` hit boxes for pnp/pmos; results panel no longer calls transistors design-only
 - [ ] 8.M4 + 8 UX: Simulate analysis modes (DC, AC/Bode, transient + circuit-driven oscilloscope, digital), CSV export
 - [ ] 10.M4–M5 Templates gallery, firmware/waveform/config export, engineering report
 - [ ] Final: full regression, `next build`, browser checks (desktop, 390 px, reduced motion), NEXUS.md, commit

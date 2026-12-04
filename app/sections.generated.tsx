@@ -5,6 +5,7 @@ export const sectionLoaders: Readonly<Record<string, () => Promise<{ readonly de
   "ai": () => import("@/components/originkit/ai"),
   "app-build": () => import("@/components/originkit/app-build"),
   "app-components": () => import("@/components/originkit/app-components"),
+  "app-embedded": () => import("@/components/originkit/app-embedded"),
   "app-learn": () => import("@/components/originkit/app-learn"),
   "app-projects": () => import("@/components/originkit/app-projects"),
   "app-simulate": () => import("@/components/originkit/app-simulate"),

@@ -217,6 +217,20 @@
         }
       ],
       "description": "Reference ESP32 and Arduino builds with wiring diagrams, every part linked to its pinout, ratings, lessons and calculators."
+    },
+    {
+      "id": "0ed03c23-97ee-405c-8a57-6f7459de2a00",
+      "path": "/embedded",
+      "title": "Embedded",
+      "sections": [
+        {
+          "id": "385da654-eb33-4841-999b-bd12e43894a0",
+          "slug": "app-embedded",
+          "props": {},
+          "themeMatched": true
+        }
+      ],
+      "description": "Write Arduino code, run verified firmware on an emulated ATmega328P with LEDs, buttons, PWM, ADC and a serial monitor, and read ESP32 and Pico pinouts."
     }
   ]
 }
