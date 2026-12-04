@@ -189,6 +189,7 @@ export default function LessonView({ slug }: { slug: string }) {
 
   return (
     <AppShell
+      standalone
       section="learn"
       crumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Learn", href: "/learn" }, { label: meta.title }]}
       sidebar={<LessonList current={slug} />}

@@ -121,10 +121,13 @@ export type AppShellProps = {
   noInspector?: boolean;
   /** Editors start with the workspace nav collapsed to icons (expandable for this visit, global pref untouched). */
   collapseNav?: boolean;
+  /** Routes outside the site's pages (lesson and component detail pages) have no page-level <main>: the shell's content
+   *  area is the page's main landmark there. On the site's pages it is a labelled region inside the page's <main>. */
+  standalone?: boolean;
   children: ReactNode;
 };
 
-export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspectorFallback, noInspector = false, collapseNav = false, children }: AppShellProps) {
+export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspectorFallback, noInspector = false, collapseNav = false, standalone = false, children }: AppShellProps) {
   const [navOpen, setNavOpen] = useState(false);
   const [prefs, setPrefs] = usePrefs();
   const reduced = useReducedMotion();
@@ -348,9 +351,15 @@ export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspe
           </aside>
 
           {/* ---------- Main workspace ---------- */}
-          <main ref={mainRef} id="nx-main" className="nx-main relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain" tabIndex={-1}>
-            {children}
-          </main>
+          {standalone ? (
+            <main ref={mainRef} id="nx-main" className="nx-main relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain" tabIndex={-1}>
+              {children}
+            </main>
+          ) : (
+            <div ref={mainRef as React.RefObject<HTMLDivElement>} id="nx-main" role="region" aria-label="Workspace content" className="nx-main relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain" tabIndex={-1}>
+              {children}
+            </div>
+          )}
 
           {/* ---------- Properties panel (desktop) ---------- */}
           <aside

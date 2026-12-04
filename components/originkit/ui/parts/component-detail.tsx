@@ -212,6 +212,7 @@ export default function ComponentDetail({ id }: { id: string }) {
 
   return (
     <AppShell
+      standalone
       section="components"
       crumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Components", href: "/components" }, { label: def.name }]}
       sidebarTitle={CATEGORY_SINGULAR[def.category]}
