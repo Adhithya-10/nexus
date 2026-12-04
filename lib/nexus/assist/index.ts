@@ -3,7 +3,7 @@
 
 export * from "./types.ts";
 export { diagnose, LED_TARGET_CURRENT, LED_TARGET_RANGE } from "./diagnose.ts";
-export { ask, classify, SUPPORTED_QUESTIONS, UNSUPPORTED_MESSAGE, type Focus } from "./explain.ts";
+export { ask, classify, suggestQuestions, SUPPORTED_QUESTIONS, UNSUPPORTED_MESSAGE, type Focus } from "./explain.ts";
 export {
   ledResistor,
   voltageDivider,

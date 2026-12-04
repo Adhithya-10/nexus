@@ -10,7 +10,7 @@
 
 import { useCallback, useDeferredValue, useMemo, useState } from "react";
 
-import { ask, circuitHealth, diagnose, previewChange, SUPPORTED_QUESTIONS, LOCAL_PROVIDER, type AcContext, type Answer, type Finding, type Level, type ProposedChange, type TranContext } from "@/lib/nexus/assist";
+import { ask, circuitHealth, diagnose, previewChange, suggestQuestions, LOCAL_PROVIDER, type AcContext, type Answer, type Finding, type Level, type ProposedChange, type TranContext } from "@/lib/nexus/assist";
 import type { CircuitDoc } from "@/lib/nexus/circuit/model";
 import { COMPONENT_NAMES, lessonBySlug } from "@/lib/nexus/registry";
 import type { DcResult } from "@/lib/nexus/sim/dc";
@@ -79,6 +79,7 @@ export default function AssistPanel(props: AssistPanelProps) {
   const findings = useMemo(() => (deferred.parts.length ? diagnose(ctx) : []), [ctx, deferred.parts.length]);
   const health = useMemo(() => circuitHealth(ctx, findings), [ctx, findings]);
   const refOf = useMemo(() => new Map(doc.parts.map((p) => [p.id, p.ref])), [doc]);
+  const suggested = useMemo(() => suggestQuestions(deferred, { dcFailed: !!dc && !dc.ok, hasTran: !!tran }), [deferred, dc, tran]);
   const stale = deferred !== doc;
 
   const submit = useCallback(
@@ -186,8 +187,8 @@ export default function AssistPanel(props: AssistPanelProps) {
               Ask
             </button>
           </form>
-          <div className="flex flex-wrap gap-1.5" aria-label="Supported questions">
-            {SUPPORTED_QUESTIONS.slice(0, 6).map((q) => (
+          <div className="flex flex-wrap gap-1.5" aria-label="Suggested questions for this circuit">
+            {suggested.map((q) => (
               <button
                 key={q}
                 type="button"

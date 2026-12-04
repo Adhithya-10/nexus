@@ -1,10 +1,10 @@
 # NEXUS — engineering notes
 
-NEXUS is an electronics engineering workspace built around **Learn · Build · Simulate**. This file records the architecture, what is complete, how it was verified, and what remains. Last updated: Cycle 3 completion pass (Phases 8–10 finished and verified, 2026-12-04).
+NEXUS is an electronics engineering workspace built around **Learn · Build · Simulate**. This file records the architecture, what is complete, how it was verified, and what remains. Last updated: Cycle 4 (Phases 11–13 finished and verified, 2026-12-04).
 
 ## Resume point
 
-**Cycle 4 (Phases 11–13) in progress.** Done and committed: the three engines with tests — `lib/nexus/assist/` (local deterministic assistant), `lib/nexus/analysis/` (sweeps, tolerance, Monte Carlo, sensitivity, optimisation, power; worker protocol in `run.ts`), `lib/nexus/pcb/` (document, footprints, sync, connectivity, DRC, edit, exports, independent Gerber/Excellon reader, four examples), `lib/nexus/eseries.ts`. Checkpoints 9dc54a0, 0e0fcfd: 532/532 tests, tsc clean. **Next:** (1) `pcb` field in project v3 (`projects/format.ts`), (2) Build: Assistant panel and PCB tab, (3) Simulate: Analysis lab with a worker, (4) Learn: assistant link, (5) browser E2E, `next build`, NEXUS.md results. Phase 14 not started.
+**Cycle 4 (Phases 11–13) is complete.** Checkpoints: 9dc54a0, 0e0fcfd (engines and tests), 3ef1185 (project format v3 with `pcb` and analysis set-ups), ff92d1a (Build: Assistant and PCB tabs), ef6bf91 (Simulate: Advanced analysis lab; Learn → assistant link), then the completion commit. 534/534 tests, tsc clean, `next build` OK. **Phase 14 has not been started.**
 
 Cycle 3 (Phases 8–10) is complete, including the completion pass. Checkpoints: 9426755, 8f8add0, 555c07e, 594847f (Cycle 3), then 172435f (M1 transient worker), 5ae39eb (M2 embedded deep links), 7516bfb (M3 transistors in AC and transient), 264169d (M4 reference cases), and the final M5/M6 commit. 392/392 tests, tsc clean, `next build` OK (46 static pages). **Phase 11 has not been started.**
 
@@ -69,6 +69,17 @@ lib/nexus/                 pure TypeScript: no React, no DOM, SI units throughou
     measure.ts             Vpk, Vpp, Vrms, Vavg, frequency/period of sampled traces
   digital/                 Phase 8: 4-state (0/1/X/Z) event-driven logic engine, truth tables, examples
   projects/                Phase 10: v3 format + migration, library, snapshots, engineering templates, export and report
+  assist/                  Phase 11: local deterministic engineering assistant (not a language model)
+    diagnose.ts health.ts  findings from ERC, the DC solver and checks on the solved result, each with evidence and certainty
+    explain.ts             ask(): eight question intents answered from this circuit's results; suggestQuestions()
+    change.ts recommend.ts proposed changes (preview, apply, refuse when stale); design calculators with E-series picks
+    provider.ts            LOCAL_PROVIDER only; a "language-model" kind is reserved, none implemented
+  analysis/                Phase 12: sweep, tolerance, Monte Carlo (seeded), sensitivity, optimisation, power;
+                           run.ts = limits, cost estimate, worker protocol (worker: ui/simulate-app/analysis/)
+  pcb/                     Phase 13: two-layer board document (mm), verified KiCad-derived footprints, circuit→board sync,
+                           connectivity, DRC, edit commands, exports (JSON, netlist, BOM, placement, SVG, experimental
+                           Gerber/Excellon), an independent Gerber/Excellon reader (parse.ts), four example boards
+  eseries.ts               IEC 60063 E6–E96 values, nearest/neighbour lookup
   __tests__/               Node built-in test runner
 components/originkit/ui/
   shell/                   AppShell (top bar, mode switch, breadcrumbs, ⌘K search, settings, collapsible sidebar,
@@ -83,6 +94,9 @@ components/originkit/ui/
   build/editor/            Build workspace (Phase 7): breadboard view, schematic view, netlist and results panels,
                            palette, inspector, multimeter, dialogs, toolbar; use-editor.ts holds the one document
   toolkit-app/             instrument panel and calculator diagrams
+  assist/                  Phase 11: Build's Assistant tab (health, diagnostics, ask, guided calculations, history)
+  pcb/                     Phase 13: Build's PCB tab (pcb-studio.tsx) and its browser store
+  simulate-app/analysis/   Phase 12: Advanced analysis lab, plots, worker and run hook
 ```
 
 ### Key decisions
@@ -192,7 +206,50 @@ components/originkit/ui/
 - No empty-circuit flash: the editor shows "Loading circuit…" until the project is restored.
 - Schematic and breadboard parts and wires are focusable, labelled buttons (Enter/Space select, arrows move, Shift ×5, R rotate, Delete), and the shortcuts dialog lists these keys.
 
+## Completed (Cycle 4: Phases 11–13)
+
+**Phase 11: engineering assistant** (Build → Assistant tab, `/build?tab=assist`; linked from every lesson's side panel)
+- A local, deterministic rule engine over the circuit and the solvers' results. It is labelled as such and is not a language model; nothing leaves the browser and no API key is read.
+- **Health and diagnostics:** findings from ERC, the DC solver's refusals and rating warnings, and the assistant's own checks on the solved circuit (LED current against its model's limits, resistor power, reversed diodes, floating gates…). Each finding has a severity, a certainty (confirmed or potential), the measured evidence and a suggestion. The status text never says a circuit is "safe".
+- **Fixes:** a proposed change is previewed with before/after solves and applied only on confirmation, through the editor's undo history. A proposal made against an older circuit is refused, not applied.
+- **Questions:** eight intents (LED not on, simulation fails, node voltage, transistor region, frequency response, "what if I change R1" (re-solved at ×0.5 and ×2), power, waveform), at beginner, intermediate or professional wording; numbers are identical at every level. The suggested questions are chosen for the circuit on screen and use its own part and net names. Anything else is refused with the list of what it can answer.
+- **Guided calculations:** LED resistor, voltage divider, RC filter, RC timing and NPN switch, with steps, assumptions and the nearest E-series value. History is kept in this browser only.
+
+**Phase 12: advanced analysis** (Simulate → Analysis, `/simulate?lab=analysis&example=<id>|my-build`)
+- Every result re-solves the circuit with the existing DC, AC or transient solver: nothing is interpolated or estimated from a formula.
+- **Parameter sweep** (linear, logarithmic or a list) with any DC, AC or transient metric, and an overlay of each run's Bode curve.
+- **Tolerance:** per-part ± % or absolute bands, uniform or truncated normal; corner runs plus optional seeded samples.
+- **Monte Carlo:** seeded and repeatable (same seed and settings give identical numbers), statistics with percentiles (from n ≥ 20), histogram, scatter against each parameter, optional limits with an estimated yield, sample CSV.
+- **Sensitivity:** central differences checked at two step sizes; unstable estimates are flagged, not hidden. Ranked bars.
+- **Optimise:** exhaustive search of one part over an E6–E96 range to hit a target, minimise or maximise a metric; "best within the searched set" only. Proposals can be sent to Build.
+- **Power and thermal:** per-part power from the DC point, supply/consumption balance, use of ratings (resistor power, transistor model ratings), and a lumped ΔT = P·θ estimate from a θ the user enters. No thermal simulation.
+- **Limits checked before running:** 10,000 samples, 20,000 solver calls, 20,000 points per transient run, 2,000,000 transient points per job; refusals are stated in words. Jobs run in a Web Worker with progress and Cancel, with an in-page fallback (2 s budget). Configurations can be saved locally or downloaded.
+
+**Phase 13: PCB layout** (Build → PCB tab, `/build?tab=pcb`)
+- **Board from the circuit:** sync assigns each part a footprint with an explicit pin → pad map and reports what was added, changed or left unassigned. Re-syncing keeps placement and routing; copper whose net changed is kept dashed for review, never deleted silently.
+- **Footprints:** 21, read from the KiCad official library (pads, drills, pitches cited in `pcb/footprints.ts`): axial and 0603/0805 resistors; disc, radial and chip capacitors; DO-35/DO-41 diodes; 3 and 5 mm LEDs; TO-92; DIP-8/DIP-14; a 2-pin header; a 5.08 mm screw terminal.
+- **Editing:** place, move and rotate; 45° routing on top and bottom copper with selectable widths; vias; snapping grid; undo/redo; routing, top, bottom and board views; nets list with highlighting.
+- **Live DRC:** unrouted connections, shorts between nets, wrong-net copper, clearance, hole clearance and board-edge checks, each with location, measured value and the rule; clicking one goes to it. Routing refuses to end on another net's copper and says which nets it would short.
+- **Exports:** board JSON (validated on import), netlist, BOM CSV, placement CSV, SVG, and **experimental** Gerber RS-274X (copper, mask, silk, edge) and Excellon drill files. Four example boards (LED, divider, RC low-pass, NPN switch) are fully routed and DRC-clean in tests.
+- Boards are saved in the browser and in the project file (format v3, optional `pcb`; older files load unchanged).
+
 ## Verification
+
+**Cycle 4 (Phases 11–13)**
+- `node --test 'lib/nexus/__tests__/*.test.ts'`: **534 tests, 534 pass, 0 fail**, 88 suites. New since Cycle 3: assistant (diagnose, explain, recommend, health, provider, suggested questions), analysis (each analysis against closed-form results, seeded repeatability, limits and the run protocol), PCB (footprints, sync, connectivity, DRC faults, edits, examples, and Gerber/Excellon exports read back by the independent reader in `pcb/parse.ts`).
+- `tsc --noEmit`: 0 errors. `next build`: **succeeds** (same static pages as Cycle 3; warnings only from builder-managed `originkit-seo.ts` tracing).
+- Browser checks (OriginKit preview, 1280 px):
+  1. Analysis, voltage divider: a 9-point sweep of R1 solved 9/9; Monte Carlo (1,000 samples, R ±5 %) gave a mean V(VOUT) of 2.881 V against the nominal 2.878 V.
+  2. Analysis, RC charging: Monte Carlo (200 transient runs) gave V(VC) final 4.964 V mean against 5 V·(1 − e⁻⁵) = 4.966 V. 1,000 transient runs are refused before running (5,001,000 points > 2,000,000).
+  3. Power and thermal, LED circuit: supplied = consumed = 46.854 mW, balance 3.6e-15 W; R1 28.98 mW (11.6 % of 250 mW).
+  4. Optimise refuses to run without a target and says why.
+  5. PCB: "Create board from this circuit" placed V1, R1, D1 and three nets; DRC listed three unrouted nets. A trace started on the wrong net was refused ("would short it to GND"); a trace routed across another pad was reported by DRC as a short; Undo restored the board. Escape closes the sync dialog.
+  6. Assistant: "Why is D1 not turning on?" answered from the DC solution (9.371 mA, V_AK 1.908 V) with lesson links; suggestions list only questions that apply.
+  7. Lesson page → "Open the circuit assistant in Build" opens the Assistant tab.
+- Fixed during verification: blank number fields were read as 0 (Optimise silently targeted 0 V); missing list keys in sweep results; the analysis layout followed the window instead of its own width (cramped between the side panels); transient examples defaulted to measuring the source instead of the response, and Monte Carlo to a sample count over the limit; Build's recovery notice (and the recovered copy) ran twice under React's development double-run.
+- In the OriginKit test browser, analysis jobs fall back to the page, as transient runs do (its `Worker` wrapper drops Turbopack's bootstrap). The worker path itself is the same one verified for transient in Cycle 3.
+
+**Cycle 3 and earlier**
 
 - `node_modules/.bin/tsc --noEmit -p .`: **0 errors**.
 - `node --test 'lib/nexus/__tests__/*.test.ts'` (completion pass): **392 tests, 392 pass, 0 fail**, 65 suites, 1.5 s. New: transient run protocol 9, embedded links 8, AC transistors 8, transient transistors 4, reference cases 3; two older tests that used the NPN as an unsupported part now use the 555.
@@ -289,7 +346,10 @@ components/originkit/ui/
 - **Diode and LED models** are Shockley fits through one datasheet point (no series resistance, breakdown or temperature); they are validated against a numerical reference, not against SPICE output.
 - **Schematic routing:** connections made on the breadboard appear in the schematic as dashed unrouted links; there is no auto-router.
 - **Schematic accessibility:** breadboard parts are exposed to screen readers as buttons; schematic parts are not yet individually focusable.
-- **No PCB**, and projects live only in this browser (no accounts or cloud).
+- Projects live only in this browser (no accounts or cloud).
+- **Assistant:** fixed rules and eight question types; it explains what the models predict, not what a bench circuit does (wiring mistakes outside the model, dead parts). No language model is connected.
+- **Advanced analysis:** parameters vary independently (no correlation between parts); sensitivity is numerical; optimisation searches one part over one series exhaustively (no multi-variable optimiser in the UI); temperatures are a lumped estimate from a user-entered θ. Analysis runs don't yet appear in the engineering report.
+- **PCB:** two layers, through-hole and chip parts only, 21 footprints (the 555, 74HC00, boards, switches, potentiometers and inductors have no verified footprint and are listed as unassigned); no auto-router, copper pours, differential pairs or impedance control. **Gerber and Excellon output is experimental:** checked by NEXUS's own reader, not yet by an external viewer or a fabricator's DFM check.
 - The Cycle 1 series-loop preview on the homepage still models LEDs as fixed voltage drops.
 - **Component data** was written from datasheet knowledge without fetching each datasheet in this cycle. Every part has `verify` items to check before relying on edge values. DHT11, HC-SR04 and SG90 have no published absolute maximum ratings, and the pages say so.
 - **Lesson facts written from memory**, not yet checked against sources: the 1N4007 rating, 74HCT V_IH, the 2N7000 V_GS(th) range, the 2N3904 hFE range, and LED V_f ranges (labelled typical).
@@ -302,6 +362,7 @@ components/originkit/ui/
 
 ## Outstanding work and readiness
 
-- **Phase 11+ (not started):** transistor junction and gate capacitances (charge storage); adaptive step control; a gate-level editor and mixed-signal coupling; Uno firmware connected to Build circuits (GPIO driving the DC/transient engine); RP2040 via rp2040js with UF2 import; PCB.
+- **Phase 14+ (not started):** transistor junction and gate capacitances (charge storage); adaptive step control; a gate-level editor and mixed-signal coupling; Uno firmware connected to Build circuits (GPIO driving the DC/transient engine); RP2040 via rp2040js with UF2 import.
+- **Cycle 4 follow-ups:** check the Gerber/Excellon output in an external viewer (e.g. KiCad's GerbView or tracespace); footprints for the remaining parts; analysis results in the engineering report; correlated tolerances.
 - **Polish:** dragging scope cursors; transistor AC/transient examples in the Simulate pickers (they run from My Build today); showing saved result values in the report; schematic auto-routing of breadboard links.
 - **Data:** verify the flagged component fields against manufacturer datasheets.

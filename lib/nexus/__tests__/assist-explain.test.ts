@@ -11,7 +11,7 @@ import { tranTemplateById } from "../circuit/templates-tran.ts";
 import { solveAc } from "../sim/ac.ts";
 import { solveDc } from "../sim/dc.ts";
 import { solveTransient } from "../sim/transient.ts";
-import { ask, circuitHealth, classify, diagnose, LOCAL_PROVIDER, PROVIDERS, si, type Answer } from "../assist/index.ts";
+import { ask, circuitHealth, classify, diagnose, LOCAL_PROVIDER, PROVIDERS, si, suggestQuestions, type Answer } from "../assist/index.ts";
 import { circuit } from "./circuit-helpers.ts";
 
 const stepValue = (a: Answer, equation: string) => a.steps.find((s) => s.equation === equation)?.value;
@@ -223,4 +223,26 @@ test("health: counts by severity and certainty, lesson ids, and never the word '
   assert.equal(clean.statusText, "No issues found by the implemented checks");
   for (const x of [h, clean]) assert.doesNotMatch(`${x.statusText} ${x.disclaimer}`.replace(/Not a safety assessment/, ""), /\bsafe\b/i);
   assert.deepEqual(h.findings, diagnose({ doc: bad }));
+});
+
+test("suggested questions: only what applies to this circuit, named after its parts, each classified as intended", () => {
+  const led = templateById("led-resistor")!.build();
+  const qs = suggestQuestions(led);
+  assert.ok(qs.includes("Why is D1 not turning on?"));
+  assert.ok(qs.includes("What happens if I change R1?"));
+  assert.ok(!qs.some((q) => /Q\d|operating region/.test(q)), "no transistor question without a transistor");
+  assert.ok(!qs.some((q) => /cut-off/.test(q)), "no frequency question without a C or L");
+  assert.ok(!qs.includes("Why does the simulation fail?"));
+  const npn = templateById("npn-led-switch")!.build();
+  assert.ok(suggestQuestions(npn).some((q) => /operating region is Q1/.test(q)));
+  const rc = acTemplateById("ac-rc-lowpass")!.build();
+  assert.ok(suggestQuestions(rc, { hasTran: true, dcFailed: true }).includes("What sets the frequency response / cut-off?"));
+  const expected: Record<string, string> = { fail: "simulation-fails", "not turning": "led-not-on", region: "transistor-state", "voltage at": "node-voltage", "cut-off": "frequency-response", change: "resistor-change", power: "power-dissipation", waveform: "waveform" };
+  for (const doc of [led, npn, rc]) {
+    for (const q of suggestQuestions(doc, { hasTran: true, dcFailed: true })) {
+      const key = Object.keys(expected).find((k) => q.includes(k))!;
+      assert.equal(classify(q), expected[key], q);
+    }
+  }
+  assert.deepEqual(suggestQuestions({ ...led, parts: [], links: [] }), []);
 });

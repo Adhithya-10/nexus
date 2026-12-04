@@ -5,7 +5,7 @@
 // recognise get supported: false and the list of what the engine can answer. Not a language model.
 
 import { setParam } from "../circuit/edit.ts";
-import type { Part } from "../circuit/model.ts";
+import type { CircuitDoc, Part } from "../circuit/model.ts";
 import { buildNetlist, type Netlist } from "../circuit/nets.ts";
 import { bjtModelOf, numParam } from "../circuit/parts.ts";
 import { bode, findCrossing, findCrossings, findPeak, solveAc, type AcConfig, type AcResult } from "../sim/ac.ts";
@@ -48,6 +48,32 @@ export const SUPPORTED_QUESTIONS: ReadonlyArray<string> = [
   "Which part dissipates too much power?",
   "What does this waveform represent? (from a transient result)",
 ];
+
+/**
+ * The questions worth offering for THIS circuit, worded with its own part and net names: only those whose intent has
+ * something to work on (an LED for "not turning on", a transistor for its region, a C or L for frequency response…).
+ * Every returned question classifies to its intended intent. Empty for an empty circuit.
+ */
+export function suggestQuestions(doc: CircuitDoc, opts: { readonly dcFailed?: boolean; readonly hasTran?: boolean } = {}): string[] {
+  const parts = [...doc.parts].sort((a, b) => natural(a.ref, b.ref));
+  if (!parts.some((p) => p.kind !== "ground" && p.kind !== "label")) return [];
+  const first = (...kinds: string[]) => parts.find((p) => kinds.includes(p.kind));
+  const out: string[] = [];
+  if (opts.dcFailed) out.push("Why does the simulation fail?");
+  const led = first("led");
+  if (led) out.push(`Why is ${led.ref} not turning on?`);
+  const q = first("npn", "pnp", "nmos", "pmos");
+  if (q) out.push(`What operating region is ${q.ref} in?`);
+  const nets = buildNetlist(doc).nets;
+  const net = nets.find((n) => !n.ground && n.labels.length > 0) ?? nets.find((n) => !n.ground);
+  if (net) out.push(`What is the voltage at ${net.name}?`);
+  if (first("capacitor", "inductor")) out.push("What sets the frequency response / cut-off?");
+  const r = first("resistor", "pot");
+  if (r) out.push(`What happens if I change ${r.ref}?`);
+  out.push("Which part dissipates the most power?");
+  if (opts.hasTran) out.push("What does this waveform represent?");
+  return out;
+}
 
 // ---------- Shared pieces ----------
 
