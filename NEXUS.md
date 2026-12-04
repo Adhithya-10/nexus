@@ -173,7 +173,7 @@ components/originkit/ui/
 ## Verification
 
 - `node_modules/.bin/tsc --noEmit -p .`: **0 errors**.
-- `node --test 'lib/nexus/__tests__/*.test.ts'`: **360 tests, 360 pass, 0 fail**: 192 before Cycle 3 plus 168 new: transistors 19, AC 26, transient 23, digital 25, embedded runtime 14, embedded tools 9, project format 9, library 16, templates 10, measurements 10. The two old tests that used the 2N3904 as an unsupported part now use the 555. Use the glob form; Node 24 won't take the folder form.
+- `node --test 'lib/nexus/__tests__/*.test.ts'`: **360 tests, 360 pass, 0 fail**: 192 before Cycle 3 plus 168 new: transistors 19, AC 26, transient 23, digital 25, embedded runtime 14, embedded tools 9, project format 9, library 16, templates 17, measurements 10. The two old tests that used the 2N3904 as an unsupported part now use the 555. Use the glob form; Node 24 won't take the folder form.
 
   | Area | Tests | What they cover |
   |---|---|---|
@@ -189,7 +189,7 @@ components/originkit/ui/
   | Transient | 23 | RC charge: Vc(τ) 3.16060 V, Vc(5τ) 4.96631 V (trapezoidal, 2.4e-7 rel.); second-order convergence; BE matches its recurrence; RL rise; RLC ωd and decay; energy and KCL; breakpoints; switch events; rectifier; invalid configs; cancel; partial-run failure; CSV |
   | Digital | 25 | Every gate's full truth table with X rules, 3- and 4-input gates, adders, mux, DFF edge capture, divide-by-2, 2-bit counter, SR latch, ring oscillation, floating input, multiple drivers, determinism, serialisation |
   | Embedded | 23 | HEX checksums; Blink toggles D13 every 8,000,011 cycles (500 ms at 16 MHz); Timer1 CTC every 8,000,000; button with pull-up; PWM duty at 976.56 Hz; ADC → PWM; exact serial bytes at 9615 baud and echo; step/reset, runaway, short-circuit diagnostics; only verified examples labelled executable |
-  | Projects v3 | 35 | v1/v2 → v3 migration preserves circuits; round trip; invalid and future files; stale results; library CRUD, search, filters, favourites, recent, trash; snapshots incl. failed restore; corrupt storage; templates solve to their key numbers; report contents |
+  | Projects v3 | 42 | v1/v2 → v3 migration preserves circuits; round trip; invalid and future files; stale results; library CRUD, search, filters, favourites, recent, trash; snapshots incl. failed restore; corrupt storage; templates solve to their key numbers; report contents |
   | Project files | 9 | Export/import round trip, invalid files, v1 → v2 migration, library save, autosave recovery, BOM CSV, SPICE export and validator |
 
 - `next build` (Cycle 3): **succeeds**, 46 static pages (adds `/embedded`). Cycle 2: **succeeds**. 39 static pages: 8 site pages, 21 component pages and 10 lesson pages.
