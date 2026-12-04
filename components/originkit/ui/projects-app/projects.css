@@ -1,0 +1,150 @@
+/* Project Hub (/projects). Scoped with the pj- prefix. */
+
+/* Selects: the customisable base-select where the browser has it, a styled native select elsewhere. */
+.pj-select,
+.pj-select::picker(select) {
+  appearance: base-select;
+}
+.pj-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #03060c;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-std);
+}
+.pj-select:hover {
+  border-color: #2a3550;
+}
+.pj-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.pj-select::picker-icon {
+  color: var(--muted);
+  transition: rotate var(--dur-fast) var(--ease-std);
+}
+.pj-select:open::picker-icon {
+  rotate: 180deg;
+}
+.pj-select::picker(select) {
+  margin-block: 6px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #0a1020;
+  color: var(--fg);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.9);
+}
+.pj-select option {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--fg);
+  background: transparent;
+}
+.pj-select option:hover,
+.pj-select option:focus-visible {
+  background: rgba(34, 211, 238, 0.1);
+  outline: none;
+}
+.pj-select option:checked {
+  color: var(--accent);
+}
+.pj-select option::checkmark {
+  color: var(--accent);
+}
+@supports not (appearance: base-select) {
+  .pj-select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 28px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239aa4b6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 8 3 3 3-3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 6px center;
+    background-size: 16px;
+  }
+  .pj-select option {
+    background: #0a1020;
+  }
+}
+
+/* Cards */
+.pj-card {
+  position: relative;
+  transition: border-color var(--dur-fast) var(--ease-std), transform var(--dur-fast) var(--ease-std);
+}
+.pj-card:hover,
+.pj-card:focus-within {
+  border-color: #2a3550;
+}
+.pj-thumb {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(34, 211, 238, 0.06), transparent 60%),
+    linear-gradient(rgba(26, 35, 53, 0.5) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, rgba(26, 35, 53, 0.5) 1px, transparent 1px) 0 0 / 16px 16px,
+    #03060c;
+}
+
+/* Overlays: drawer slides in, dialogs fade/scale; both still when motion is reduced. */
+@keyframes pj-drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@keyframes pj-pop-in {
+  from {
+    transform: translateY(6px) scale(0.985);
+    opacity: 0;
+  }
+}
+@keyframes pj-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.pj-drawer {
+  animation: pj-drawer-in var(--dur-med) var(--ease-out);
+}
+.pj-pop {
+  animation: pj-pop-in var(--dur-fast) var(--ease-out);
+}
+.pj-fade {
+  animation: pj-fade-in var(--dur-fast) var(--ease-std);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pj-drawer,
+  .pj-pop,
+  .pj-fade {
+    animation: none;
+  }
+  .pj-card {
+    transition: none;
+  }
+}
+/* The workspace's own reduced-motion setting (overlays live in <body>, so they carry .pj-still). */
+.pj-still .pj-drawer,
+.pj-still .pj-pop,
+.pj-still .pj-fade,
+.nx-app[data-reduced-motion="on"] .pj-card {
+  animation: none;
+  transition: none;
+}
+
+/* Markdown notes: monospace, comfortable measure. */
+.pj-notes {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 2;
+}

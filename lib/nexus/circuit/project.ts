@@ -6,6 +6,9 @@
 //     "generator": "NEXUS Build", "circuit": <nexus.circuit v2> }
 // v1 files (Cycle 1 netlist exports) are migrated on import: their parts and nets become parts and links, with an
 // automatic schematic layout. Unknown library parts become design-only boxes rather than being dropped.
+// v3 files (the full project format, lib/nexus/projects/format.ts) are read here as their circuit and identity, so
+// the Build editor can open a file exported from the Project Hub. The Hub's own library (lib/nexus/projects/library.ts)
+// mirrors every project into the LIBRARY store below and picks up the editor's saves from it.
 
 import { holeById } from "./board.ts";
 import { CIRCUIT_SCHEMA, CIRCUIT_VERSION, emptyDoc, type CircuitDoc, type End, type Link, type Part } from "./model.ts";
@@ -15,6 +18,8 @@ import { read, write, type StorageLike, type StoreSpec } from "../storage.ts";
 
 export const PROJECT_SCHEMA = "nexus.project" as const;
 export const PROJECT_VERSION_V2 = 2 as const;
+/** The newest project file version this app reads (v3: lib/nexus/projects/format.ts). */
+export const PROJECT_VERSION_LATEST = 3 as const;
 
 export type ProjectV2 = {
   readonly schema: typeof PROJECT_SCHEMA;
@@ -132,15 +137,31 @@ export function importProjectJson(text: string): ImportOutcome {
   if (!isObj(d)) return { ok: false, errors: ["The file is not a JSON object"] };
   if (d.schema !== PROJECT_SCHEMA) return { ok: false, errors: [`Not a NEXUS project (schema is ${JSON.stringify(d.schema)}, expected "${PROJECT_SCHEMA}")`] };
   if (!isNum(d.version)) return { ok: false, errors: ["Missing project version"] };
-  if (d.version > PROJECT_VERSION_V2) return { ok: false, errors: [`This project was saved by a newer NEXUS (version ${d.version}); this app reads up to version ${PROJECT_VERSION_V2}.`] };
+  if (d.version > PROJECT_VERSION_LATEST) return { ok: false, errors: [`This project was saved by a newer NEXUS (version ${d.version}); this app reads up to version ${PROJECT_VERSION_LATEST}.`] };
   if (d.version === 1) return migrateV1(d);
-  if (d.version !== 2) return { ok: false, errors: [`Unsupported project version ${d.version}`] };
+  if (d.version !== 2 && d.version !== 3) return { ok: false, errors: [`Unsupported project version ${d.version}`] };
   const errors: string[] = [];
   if (typeof d.id !== "string" || !d.id) errors.push("Project id missing");
   if (typeof d.name !== "string") errors.push("Project name missing");
   if (typeof d.createdAt !== "string" || typeof d.updatedAt !== "string") errors.push("Project timestamps missing");
   errors.push(...validateCircuitDoc(d.circuit));
   if (errors.length) return { ok: false, errors };
+  if (d.version === 3) {
+    // A full v3 project (lib/nexus/projects/format.ts): the editor takes its circuit and identity. Complete
+    // validation of the v3-only fields happens in the Project Hub, which keeps them.
+    const v2: ProjectV2 = {
+      schema: PROJECT_SCHEMA,
+      version: PROJECT_VERSION_V2,
+      id: d.id as string,
+      name: d.name as string,
+      ...(typeof d.description === "string" ? { description: d.description } : {}),
+      createdAt: d.createdAt as string,
+      updatedAt: d.updatedAt as string,
+      generator: typeof d.generator === "string" ? d.generator : "NEXUS",
+      circuit: d.circuit as CircuitDoc,
+    };
+    return { ok: true, project: v2, notes: ["Opened the circuit of a version 3 project file. Its notes, tags, firmware and saved analyses are not edited here: import the file in the Project Hub to keep them."] };
+  }
   return { ok: true, project: d as unknown as ProjectV2, notes: [] };
 }
 
