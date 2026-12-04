@@ -16,6 +16,8 @@ import Inspector from "./inspector";
 import NetlistPanel, { ErcList } from "./netlist-panel";
 import Palette from "./palette";
 import ResultsPanel from "./results-panel";
+import AssistPanel from "@/components/originkit/ui/assist/assist-panel";
+import PcbStudio from "@/components/originkit/ui/pcb/pcb-studio";
 import SchematicView from "./schematic-view";
 import { schematicToSvg, svgToPng } from "./schematic-svg";
 import Toolbar, { type FileActions } from "./toolbar";
@@ -289,6 +291,8 @@ export default function BuildEditor() {
         return;
       }
       if (typing(e.target)) return;
+      // The PCB tab has its own document, undo history and keys (pcb-studio.tsx); tab switching 1–6 still works.
+      if (ed.tab === "pcb" && !(!mod && !e.altKey && /^[1-6]$/.test(k))) return;
       if (mod && k.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) ed.redo();
@@ -358,7 +362,9 @@ export default function BuildEditor() {
         case "2":
         case "3":
         case "4":
-          ed.setTab((["bb", "sch", "netlist", "results"] as WorkspaceTab[])[Number(k) - 1]);
+        case "5":
+        case "6":
+          ed.setTab((["bb", "sch", "netlist", "results", "assist", "pcb"] as WorkspaceTab[])[Number(k) - 1]);
           break;
         case "?":
           setDialog({ kind: "shortcuts" });
@@ -415,6 +421,27 @@ export default function BuildEditor() {
                 <ResultsPanel ed={ed} />
               </div>
             )}
+            {ed.hydrated && ed.tab === "assist" && (
+              <div className="h-full overflow-y-auto">
+                <AssistPanel
+                  doc={ed.doc}
+                  circuitName={ed.meta.name}
+                  dc={ed.fresh}
+                  selectedPart={ed.selection.parts.length === 1 ? ed.selection.parts[0] : null}
+                  onApply={(next, message) => {
+                    ed.commit(next, message);
+                    ed.runOn(next);
+                  }}
+                  onHighlight={(parts, nets) => {
+                    ed.setSelection({ ...EMPTY_SEL, parts: [...parts] });
+                    const key = nets.length ? ed.netlist.nets.find((n) => n.name === nets[0])?.key ?? null : null;
+                    ed.setHighlightNet(key);
+                    ed.notify(`Highlighted ${[...parts.map((p) => ed.doc.parts.find((x) => x.id === p)?.ref ?? p), ...nets.map((n) => `net ${n}`)].join(", ")} — switch to Breadboard or Schematic to see it.`);
+                  }}
+                />
+              </div>
+            )}
+            {ed.hydrated && ed.tab === "pcb" && <PcbStudio key="pcb" circuit={ed.doc} projectId={ed.meta.id} projectName={ed.meta.name} reducedMotion={reducedMotion} />}
             {ed.hydrated && (ed.tab === "bb" || ed.tab === "sch") && !showGallery && (
               <div role="group" aria-label="Zoom" className="absolute right-3 top-3 z-10 flex items-center gap-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[#03060c]/85 p-0.5 backdrop-blur">
                 <TB label="Zoom out" kbd="−" onClick={() => ed.handle()?.zoom(1 / 1.25)}>

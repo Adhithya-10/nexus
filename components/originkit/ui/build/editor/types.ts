@@ -10,7 +10,7 @@ import type { Netlist } from "@/lib/nexus/circuit/nets";
 import type { DcResult } from "@/lib/nexus/sim/dc";
 
 export type ViewId = "bb" | "sch";
-export type WorkspaceTab = "bb" | "sch" | "netlist" | "results";
+export type WorkspaceTab = "bb" | "sch" | "netlist" | "results" | "assist" | "pcb";
 
 export type Tool =
   | { readonly kind: "select" }

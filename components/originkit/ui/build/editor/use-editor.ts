@@ -172,6 +172,14 @@ export function useEditor() {
       setSolving(false);
     });
   }, [doc]);
+  /** Solves a specific document (e.g. the one just committed, before React re-renders with it). */
+  const runOn = useCallback((d: CircuitDoc) => {
+    setSolving(true);
+    startTransition(() => {
+      setResult(solveDc(d));
+      setSolving(false);
+    });
+  }, []);
   const clearResults = useCallback(() => setResult(null), []);
   useEffect(() => {
     if (!prefs.auto || !hydrated) return;
@@ -240,7 +248,7 @@ export function useEditor() {
     const example = params.get("example");
     const projectId = params.get("project");
     const tabParam = params.get("tab");
-    if (tabParam === "bb" || tabParam === "sch" || tabParam === "netlist" || tabParam === "results") setTab(tabParam);
+    if (tabParam === "bb" || tabParam === "sch" || tabParam === "netlist" || tabParam === "results" || tabParam === "assist" || tabParam === "pcb") setTab(tabParam);
     const autoEmpty = !auto || (auto.project.circuit.parts.length === 0 && auto.project.circuit.links.length === 0);
     const exampleT = example ? anyTemplateById(example) : undefined;
     // Unsaved work in the recovery copy is kept in Open… (under a new id, so it never overwrites a saved project).
@@ -440,6 +448,7 @@ export function useEditor() {
     failed,
     solving,
     run,
+    runOn,
     clearResults,
     probe,
     setProbe,
