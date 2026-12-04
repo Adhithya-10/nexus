@@ -18,8 +18,9 @@
 //   .end
 // Ground is node 0. Node names are [A-Za-z0-9_]. Values are plain decimal/exponent numbers (no unit suffixes) so
 // there is no ambiguity between "m" (milli) and "meg".
-// Compatibility with a particular simulator (ngspice, LTspice, KiCad) has NOT been tested in this environment; the
-// validator below checks the documented grammar only. Known difference: a SPICE LEVEL=1 MOSFET has drain/source-bulk
+// Tested with ngspice-45.2 (Phase 14, tools/validation/ngspice-compare.ts; results in docs/VALIDATION.md): the exported
+// netlists of the reference circuits run unchanged and agree with NEXUS's solvers. LTspice and KiCad have not been
+// tested; the validator below checks the documented grammar only. Known difference: a SPICE LEVEL=1 MOSFET has drain/source-bulk
 // junction diodes (IS = 1e-14 A by default) that the NEXUS square-law model leaves out; they matter only when V_DS
 // reverses (for NMOS, drain below source).
 
