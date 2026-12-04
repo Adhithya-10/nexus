@@ -61,7 +61,7 @@ function RackNav({ current, query, onQuery }: { current: string; query: string; 
           placeholder="Filter instruments"
           autoComplete="off"
           spellCheck={false}
-          className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[#03060c] pl-8 pr-2 text-[13px] text-[var(--fg)] outline-none placeholder:text-[var(--muted)]/70 focus-visible:border-[var(--accent)]"
+          className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[#03060c] pl-8 pr-2 text-[13px] text-[var(--fg)] outline-none placeholder:text-[var(--muted)] focus-visible:border-[var(--accent)]"
         />
       </div>
       {hits.length === 0 && <p className="m-0 px-[var(--space-3)] text-[13px] text-[var(--muted)]">No instrument matches “{query}”.</p>}
@@ -70,7 +70,7 @@ function RackNav({ current, query, onQuery }: { current: string; query: string; 
         if (items.length === 0) return null;
         return (
           <div key={g.id} className="flex flex-col gap-0.5">
-            <span className={`${MONO} px-[var(--space-3)] pb-1 text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]/70`}>{g.label}</span>
+            <span className={`${MONO} px-[var(--space-3)] pb-1 text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]`}>{g.label}</span>
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {items.map((c) => {
                 const active = c.id === current;
@@ -87,7 +87,7 @@ function RackNav({ current, query, onQuery }: { current: string; query: string; 
                       }`}
                     >
                       {active && <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-px bg-[var(--accent)]" />}
-                      <span aria-hidden="true" className={`${MONO} w-5 shrink-0 text-[10px] ${active ? "text-[var(--accent)]" : "text-[var(--muted)]/60"}`}>
+                      <span aria-hidden="true" className={`${MONO} w-5 shrink-0 text-[10px] ${active ? "text-[var(--accent)]" : "text-[var(--muted)]"}`}>
                         {String(ch).padStart(2, "0")}
                       </span>
                       <span className="min-w-0">{c.title}</span>

@@ -68,7 +68,7 @@ export function QuantityField({ label, text, onText, unit, units, onUnit, symbol
     <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className="flex items-baseline justify-between gap-2 text-[13px] text-[var(--muted)]">
         <span>{label}</span>
-        {hint && <span className="font-[family-name:var(--font-mono)] text-[11px] text-[var(--muted)]/80">{hint}</span>}
+        {hint && <span className="font-[family-name:var(--font-mono)] text-[11px] text-[var(--muted)]">{hint}</span>}
       </label>
       <div className="flex min-w-0">
         <input

@@ -49,7 +49,7 @@ export default function LessonList({ current }: { current?: string }) {
               }`}
             >
               <StatusMark status={status} parts={partsReached(p)} />
-              <span className="w-4 shrink-0 font-[family-name:var(--font-mono)] text-[10.5px] text-[var(--muted)]/70">{String(i + 1).padStart(2, "0")}</span>
+              <span className="w-4 shrink-0 font-[family-name:var(--font-mono)] text-[10.5px] text-[var(--muted)]">{String(i + 1).padStart(2, "0")}</span>
               <span className="min-w-0 flex-1">{l.title}</span>
               <span className="sr-only">, {STATUS_TEXT[status]}</span>
             </Link>

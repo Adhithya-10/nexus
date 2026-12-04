@@ -101,7 +101,7 @@ export function Menu({ label, trigger, items, align = "left", className = "" }: 
           {items.map((it, i) =>
             it.separator ? (
               <div key={i} className="mx-1 my-1 shrink-0 border-t border-[var(--border)] pt-1.5">
-                {it.label && <span className="px-2 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]/80">{it.label}</span>}
+                {it.label && <span className="px-2 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">{it.label}</span>}
               </div>
             ) : (
               <button

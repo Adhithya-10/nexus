@@ -195,7 +195,7 @@ export default function AppProjects() {
                   className="flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-[var(--radius-sm)] border-0 bg-transparent px-[var(--space-3)] py-1.5 text-left text-[13px] text-[var(--muted)] hover:bg-[rgba(242,245,250,0.04)] hover:text-[var(--fg)]"
                 >
                   <span className="w-full truncate">{e.project.name}</span>
-                  <span className="font-[family-name:var(--font-mono)] text-[10.5px] text-[var(--muted)]/80">{when(e.openedAt)}</span>
+                  <span className="font-[family-name:var(--font-mono)] text-[10.5px] text-[var(--muted)]">{when(e.openedAt)}</span>
                 </button>
               </li>
             ))}

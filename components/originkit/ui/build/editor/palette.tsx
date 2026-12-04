@@ -33,7 +33,7 @@ export default function Palette({ tool, setTool, beginner, onPicked }: { tool: T
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search parts…"
           autoComplete="off"
-          className="h-8 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[#03060c] px-2.5 text-[12.5px] text-[var(--fg)] outline-none placeholder:text-[var(--muted)]/70 focus-visible:border-[var(--accent)]"
+          className="h-8 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[#03060c] px-2.5 text-[12.5px] text-[var(--fg)] outline-none placeholder:text-[var(--muted)] focus-visible:border-[var(--accent)]"
         />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 py-2">
@@ -42,7 +42,7 @@ export default function Palette({ tool, setTool, beginner, onPicked }: { tool: T
           if (!items.length) return null;
           return (
             <div key={g} className="mb-2.5">
-              <div className="px-1.5 pb-1 font-[family-name:var(--font-mono)] text-[9.5px] uppercase tracking-[0.16em] text-[var(--muted)]/75">{g}</div>
+              <div className="px-1.5 pb-1 font-[family-name:var(--font-mono)] text-[9.5px] uppercase tracking-[0.16em] text-[var(--muted)]">{g}</div>
               <ul className="m-0 flex list-none flex-col gap-px p-0">
                 {items.map((s) => {
                   const armed = tool.kind === "place" && tool.part === s.kind;
@@ -85,7 +85,7 @@ export default function Palette({ tool, setTool, beginner, onPicked }: { tool: T
         {list.length === 0 && <p className="px-2 py-4 text-[12.5px] text-[var(--muted)]">No part matches “{q}”.</p>}
       </div>
       <div className="flex flex-col gap-1.5 border-t border-[var(--border)] px-3 py-2.5">
-        <span className="font-[family-name:var(--font-mono)] text-[9.5px] uppercase tracking-[0.16em] text-[var(--muted)]/75">Simulation support</span>
+        <span className="font-[family-name:var(--font-mono)] text-[9.5px] uppercase tracking-[0.16em] text-[var(--muted)]">Simulation support</span>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--muted)]">
           <span className="inline-flex items-center gap-1.5">
             <SimTag sim="supported" /> solved
@@ -94,7 +94,7 @@ export default function Palette({ tool, setTool, beginner, onPicked }: { tool: T
             <SimTag sim="design-only" /> no model yet
           </span>
         </div>
-        <p className="m-0 text-[11px] leading-[1.45] text-[var(--muted)]/85">Untagged parts have a DC model. Drag onto the canvas, or click then click to place.</p>
+        <p className="m-0 text-[11px] leading-[1.45] text-[var(--muted)]">Untagged parts have a DC model. Drag onto the canvas, or click then click to place.</p>
       </div>
     </div>
   );

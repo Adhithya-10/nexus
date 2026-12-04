@@ -46,7 +46,7 @@ function CategoryNav({ value, onChange }: { value: Filter; onChange: (f: Filter)
               }`}
             >
               <span className="truncate">{it.label}</span>
-              <span className={`font-[family-name:var(--font-mono)] text-[11px] tabular-nums ${on ? "text-[var(--accent)]" : "text-[var(--muted)]/70"}`}>{it.count}</span>
+              <span className={`font-[family-name:var(--font-mono)] text-[11px] tabular-nums ${on ? "text-[var(--accent)]" : "text-[var(--muted)]"}`}>{it.count}</span>
             </a>
           </li>
         );
@@ -230,7 +230,7 @@ export default function AppComponents() {
                     <h2 id={`nx-cat-${g.id}`} className="m-0 font-[family-name:var(--font-mono)] text-[11px] font-normal uppercase tracking-[0.14em] text-[var(--muted)]">
                       {g.label}
                     </h2>
-                    <span className="font-[family-name:var(--font-mono)] text-[11px] text-[var(--muted)]/70">{g.items.length}</span>
+                    <span className="font-[family-name:var(--font-mono)] text-[11px] text-[var(--muted)]">{g.items.length}</span>
                   </div>
                   <ul className="m-0 list-none p-0 [&>li:last-child>a]:border-b-0">
                     {g.items.map((m) => (

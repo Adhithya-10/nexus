@@ -81,7 +81,7 @@ function NumberField({ spec, part, onSet }: { spec: ParamSpec; part: Part; onSet
           {err}
         </span>
       ) : spec.hint ? (
-        <span id={`${id}-hint`} className="text-[11px] leading-[1.4] text-[var(--muted)]/85">
+        <span id={`${id}-hint`} className="text-[11px] leading-[1.4] text-[var(--muted)]">
           {spec.hint}
         </span>
       ) : null}
@@ -162,7 +162,7 @@ function TextField({ id, label, value, hint, onSet }: { id: string; label: strin
           else if (e.key === "Escape") setText(value);
         }}
       />
-      {err ? <span className="text-[11.5px] text-[var(--gold)]">{err}</span> : hint ? <span className="text-[11px] text-[var(--muted)]/85">{hint}</span> : null}
+      {err ? <span className="text-[11.5px] text-[var(--gold)]">{err}</span> : hint ? <span className="text-[11px] text-[var(--muted)]">{hint}</span> : null}
     </div>
   );
 }
@@ -305,7 +305,7 @@ function PartPanel({ part, ed }: { part: Part; ed: EditorState }) {
       <Section title={ed.prefs.mode === "beginner" ? "About this part" : "Model"} defaultOpen={ed.prefs.mode === "beginner"}>
         {ed.prefs.mode === "beginner" && <p className="m-0 text-[12.5px] leading-[1.55] text-[var(--fg)]">{spec.hint}</p>}
         <p className="m-0 text-[12px] leading-[1.55] text-[var(--muted)]">{spec.model}</p>
-        {(part.kind === "led" || part.kind === "diode") && <p className="m-0 text-[11.5px] leading-[1.5] text-[var(--muted)]/85">{diodeModelOf(part)?.source}</p>}
+        {(part.kind === "led" || part.kind === "diode") && <p className="m-0 text-[11.5px] leading-[1.5] text-[var(--muted)]">{diodeModelOf(part)?.source}</p>}
         {spec.component && (
           <Link href={`/components/${spec.component}`} className="text-[12.5px] text-[var(--accent)] hover:underline">
             Datasheet facts and pinout in the Component Explorer →

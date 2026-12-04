@@ -25,9 +25,25 @@ NEXUS is an electronics engineering workspace built around **Learn · Build · S
 - **Corrections** (this commit): Assistant tab labelled "Assist" / "Local engineering assistant (deterministic rules)", never "AI"; PCB Export note states the tracespace check and "experimental, not validated for manufacturing"; shortcuts dialog lists tab keys 1–6 (as the editor handles them); limitations updated (ngspice cross-check exists, schematic parts focusable, 29 footprints).
 
 - **M10 (part)** (this commit): `lib/nexus/version.ts` (NEXUS_VERSION 1.0.0-beta; package.json is builder-managed), shown in the workspace's About panel with the project format and a beta notice.
-- **Lighthouse (M6):** a local Lighthouse 12 CLI (installed in $TMPDIR, not the project) fails with INVALID_URL against this Chrome for every URL, sandboxed or not, so no local scores were recorded. The app's site optimizer (Lighthouse on every page, before/after) was started at the end of this session; read its scores with get_site_audit and record them here.
+- **Site optimizer:** started at the end of the previous session but never produced an audit (get_site_audit: "not audited yet") and changed no files (no commits or diffs after 9544ab7).
+- **Lighthouse (M6), measured** (this commit): Lighthouse 13.7.0 CLI (in $TMPDIR, not the project) with Chrome 158 headless against `next start` (production build), 10 pages × mobile (default: Moto G-class, 4× CPU, slow 4G) and desktop preset, one run each (single runs vary by a few points). Lighthouse 12 failed with INVALID_URL on this Chrome. Before → after the fixes:
 
-**Next:** record optimizer before/after scores (get_site_audit) → M7 accessibility in a real browser (keyboard through Build/PCB/Embedded, dialog focus, chart/measurement text alternatives, reduced motion, WebGL fallback; known gap: drawing a new wire needs a pointer) → M11 end-to-end → final regression (tests, tsc, build) → README version line → local tag `v1.0.0-beta` → completion report.
+  | Page | Mobile perf | Desktop perf | Accessibility (m/d) | Best practices | SEO |
+  |---|---|---|---|---|---|
+  | / | 80 → 83 | 88 → 91 | 97/97 → 100/100 | 100 | 100 |
+  | /workspace | **56 → 94** (LCP 8.2 → 3.1 s) | 89 → 99 (CLS 0.21 → 0.001) | 100/96 → 100/100 | 100 | 100 |
+  | /build | **70 → 82** | 98 → 99 | 100/100 | 100 | 100 |
+  | /simulate | 88 → 89 | 99 → 99 | 100/96 → 100/100 | 100 | 100 |
+  | /projects | 88 → 88 | 99 → 99 | 100/97 → 100/100 | 100 | 100 |
+  | /learn | 89 → 93 | 100 → 99 | 100/96 → 100/96* | 100 | 100 |
+  | /learn/ohms-law | 98 → 100 | 100 → 100 | 100/96 → 100/96* | 96 → 100 | 100 |
+  | /toolkit | 98 → 91 | 100 → 99 | 100/96 → 100/96* | 100 | 100 |
+  | /components | 98 → 91 | 100 → 99 | 100/96 → 100/100 | 100 | 100 |
+  | /embedded | 98 → 88 | 99 → 99 | 96/97 → 96/97* | 100 | 100 |
+
+  \* the remaining contrast failures (faded small labels, code-editor line numbers) were fixed after this run; not re-measured. Fixes: the workspace guide is now in the server HTML (was client-only: 8.5 s render delay on mobile and a 0.21 layout shift); a duplicate render-blocking Inter `@import` in globals.css removed (first paint 1.9 → 0.9 s on mobile; the trade-off is that Lighthouse's LCP now lands on the web-font swap, which is why Toolkit/Components/Embedded mobile read lower); sidebar/label contrast; a valid `<dl>` in Home's mini workspace; site icon on lesson and component pages (their `/favicon.ico` 404 was the console error). Remaining cost: Build on mobile hydrates a large editor (framework chunk ~0.7 s scripting); the homepage NX-01 WebGL loads after first paint.
+
+**Next:** M7 accessibility in a real browser (agent-browser on the dev preview; keyboard through Build/PCB/Embedded, dialog focus, results text, reduced motion, WebGL fallback; drawing a new wire needs a pointer: document as a beta limitation) → M11 end-to-end incl. exported files → final regression → README/CHANGELOG/release notes → local tag `v1.0.0-beta` → completion report.
 
 **Cycle 4 (Phases 11–13) is complete.** Checkpoints: 9dc54a0, 0e0fcfd (engines and tests), 3ef1185 (project format v3 with `pcb` and analysis set-ups), ff92d1a (Build: Assistant and PCB tabs), ef6bf91 (Simulate: Advanced analysis lab; Learn → assistant link), then the completion commit. 534/534 tests, tsc clean, `next build` OK. **Phase 14 has not been started.**
 

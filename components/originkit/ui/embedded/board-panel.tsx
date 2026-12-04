@@ -110,7 +110,7 @@ function pinText(p: PinSnapshot): { text: string; tone: string; title: string } 
       return { text: `${p.timerDriven ? "PWM" : "SQ"} ${(p.duty * 100).toFixed(1)}%`, tone: "text-[var(--gold)] border-[var(--gold)]/40", title: `Output, ${p.timerDriven ? "timer-driven PWM" : "toggling"}: high ${pct(p.duty)} of the last window${freq}` };
     return p.level ? { text: "OUT 1", tone: "text-[var(--accent)] border-[var(--accent)]/50 bg-[rgba(34,211,238,0.1)]", title: "Output, driven HIGH (5 V)" } : { text: "OUT 0", tone: "text-[var(--fg)]/70 border-[var(--border)]", title: "Output, driven LOW (0 V)" };
   }
-  if (p.drive === "floating") return { text: "IN ~", tone: "text-[var(--muted)]/70 border-dashed border-[var(--border)]", title: "Input with nothing connected and no pull-up: floating (reads 0 here, random on hardware)" };
+  if (p.drive === "floating") return { text: "IN ~", tone: "text-[var(--muted)] border-dashed border-[var(--border)]", title: "Input with nothing connected and no pull-up: floating (reads 0 here, random on hardware)" };
   const src = p.drive === "pull-up" ? "pull-up" : p.drive === "button" ? "button" : p.drive === "analog" ? "analog source" : "";
   return { text: `IN ${p.level}`, tone: `${p.level ? "text-[#a5a8ff]" : "text-[var(--fg)]/70"} border-[#6366f1]/40`, title: `Input reading ${p.level ? "HIGH" : "LOW"}${src ? ` (${src})` : ""}${p.mode === "input-pullup" ? ", internal pull-up on" : ""}` };
 }
@@ -118,7 +118,7 @@ function pinText(p: PinSnapshot): { text: string; tone: string; title: string } 
 function PinGrid({ pins, onPin, active }: { pins: ReadonlyArray<PinSnapshot>; onPin: (id: string) => void; active: string | null }) {
   const group = (label: string, list: ReadonlyArray<PinSnapshot>) => (
     <div className="flex flex-col gap-1.5">
-      <span className={`${mono} text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]/80`}>{label}</span>
+      <span className={`${mono} text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]`}>{label}</span>
       <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(68px,1fr))] gap-1 p-0">
         {list.map((p) => {
           const t = pinText(p);

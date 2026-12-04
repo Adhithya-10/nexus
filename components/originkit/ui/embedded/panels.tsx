@@ -112,7 +112,7 @@ export function Explorer({ e, onPicked }: { e: Embedded; onPicked?: () => void }
               >
                 <IFile width={14} height={14} className={f.kind === "hex" ? "text-[var(--gold)]" : f.kind === "note" ? "text-[var(--muted)]" : "text-[var(--accent)]"} />
                 <span className={`min-w-0 flex-1 truncate ${mono} text-[12.5px]`}>{f.path}</span>
-                <span className={`${mono} text-[9.5px] uppercase text-[var(--muted)]/70`}>{KIND_TAG[f.kind]}</span>
+                <span className={`${mono} text-[9.5px] uppercase text-[var(--muted)]`}>{KIND_TAG[f.kind]}</span>
               </button>
               <button
                 type="button"
@@ -309,7 +309,7 @@ export function CpuPanel({ e }: { e: Embedded }) {
             {[...FLAGS].reverse().map((f, k) => {
               const on = (c.sreg >> (7 - k)) & 1;
               return (
-                <span key={f} className={on ? "text-[var(--accent)]" : "text-[var(--muted)]/40"}>
+                <span key={f} className={on ? "text-[var(--accent)]" : "text-[var(--muted)]"}>
                   {f}
                 </span>
               );

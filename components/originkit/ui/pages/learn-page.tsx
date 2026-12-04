@@ -25,7 +25,7 @@ function LessonChip({ lesson, doc }: { lesson: LessonMeta; doc: ProgressDoc }) {
     return (
       <div className="flex flex-col gap-1 rounded-[var(--radius-sm)] border border-dashed border-[var(--border)] px-[var(--space-3)] py-[var(--space-2)]">
         <span className="text-[13.5px] leading-snug text-[var(--muted)]">{lesson.title}</span>
-        <span className="inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]/80">
+        <span className="inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">
           <span aria-hidden="true" className="size-1.5 rounded-full border border-[var(--muted)]" />
           Planned
         </span>

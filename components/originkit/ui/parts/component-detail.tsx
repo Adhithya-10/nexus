@@ -71,7 +71,7 @@ function ParamTable({ caption, rows, tone = "default" }: { caption: string; rows
                   </td>
                 ) : (
                   (["min", "typ", "max"] as const).map((k, i) => (
-                    <td key={k} className={`py-3 text-right font-[family-name:var(--font-mono)] text-[13.5px] tabular-nums ${i === 2 ? "px-[var(--space-4)]" : "px-[var(--space-3)]"} ${p[k] === undefined ? "text-[var(--muted)]/50" : tone === "gold" ? "text-[var(--gold)]" : "text-[var(--fg)]"}`}>
+                    <td key={k} className={`py-3 text-right font-[family-name:var(--font-mono)] text-[13.5px] tabular-nums ${i === 2 ? "px-[var(--space-4)]" : "px-[var(--space-3)]"} ${p[k] === undefined ? "text-[var(--muted)]" : tone === "gold" ? "text-[var(--gold)]" : "text-[var(--fg)]"}`}>
                       {p[k] === undefined ? "—" : formatValue(p, p[k])}
                     </td>
                   ))

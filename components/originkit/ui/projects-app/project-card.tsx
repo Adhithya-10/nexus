@@ -30,7 +30,7 @@ export function Thumbnail({ entry, className = "" }: { entry: LibraryEntry; clas
         // eslint-disable-next-line @next/next/no-img-element
         <img src={uri} alt={`Schematic of ${p.name}`} className="absolute inset-0 size-full object-contain p-2" draggable={false} />
       ) : (
-        <span className="absolute inset-0 grid place-items-center font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]/80">Empty circuit</span>
+        <span className="absolute inset-0 grid place-items-center font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">Empty circuit</span>
       )}
     </div>
   );

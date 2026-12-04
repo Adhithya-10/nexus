@@ -27,7 +27,7 @@ export function PartInspector({ def, link = true }: { def: ComponentDefinition; 
           </div>
         </div>
         <p className="text-[13px] leading-[1.55]">{def.summary}</p>
-        {def.variant && <p className="text-[12px] leading-[1.5] text-[var(--muted)]/85">Documented variant: {def.variant}</p>}
+        {def.variant && <p className="text-[12px] leading-[1.5] text-[var(--muted)]">Documented variant: {def.variant}</p>}
       </InspectorSection>
       {def.typical.length > 0 && (
         <InspectorSection title="Typical">

@@ -285,7 +285,7 @@ export const chipCls = (on: boolean) =>
   }`;
 
 export const inputCls =
-  "h-9 w-full min-w-0 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[#03060c] px-3 text-[14px] text-[var(--fg)] outline-none transition-colors placeholder:text-[var(--muted)]/70 hover:border-[#2a3550] focus-visible:border-[var(--accent)]";
+  "h-9 w-full min-w-0 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[#03060c] px-3 text-[14px] text-[var(--fg)] outline-none transition-colors placeholder:text-[var(--muted)] hover:border-[#2a3550] focus-visible:border-[var(--accent)]";
 
 /** "4 Dec 2026, 10:00" in the visitor's locale. */
 export const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—");
