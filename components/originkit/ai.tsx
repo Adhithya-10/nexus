@@ -12,6 +12,13 @@ export default function Ai() {
         <header className="mx-auto flex max-w-[40rem] flex-col items-center gap-[var(--space-4)] text-center">
           <p className="label">NEXUS AI · Planned · illustrative preview</p>
           <h2>A lab partner that asks the right question.</h2>
+          <p className="text-[16px] text-[var(--muted)]">
+            Available today instead: a local, rule-based{" "}
+            <a href="/build?tab=assist" className="text-[var(--accent)] underline-offset-4 hover:underline">
+              circuit assistant in Build
+            </a>{" "}
+            that explains your circuit from the solver&rsquo;s results. It is not a language model and nothing leaves your browser.
+          </p>
         </header>
         <AiDemo />
       </div>

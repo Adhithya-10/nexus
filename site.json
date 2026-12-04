@@ -118,7 +118,7 @@
           "name": "Footer"
         }
       ],
-      "description": "Learn electronics, build circuits with live rule checks and simulate RC filters on a real scope, from your first LED to professional designs."
+      "description": "Learn electronics, build circuits with live rule checks, and simulate them in DC, AC and transient, from your first LED to two-layer PCB layout."
     },
     {
       "id": "39c0b7b1-69d7-49cb-a695-fdabfe74be33",
@@ -160,7 +160,7 @@
           "themeMatched": true
         }
       ],
-      "description": "The NEXUS Build foundation: a series-loop design preview and a netlist model with live electrical rule checks, BOM and project export."
+      "description": "Draw circuits on a breadboard or schematic with live rule checks, solve them, get help from a local circuit assistant and lay out a two-layer PCB."
     },
     {
       "id": "006fb5c8-1bb3-4196-bce5-b305cab2ef46",
@@ -174,7 +174,7 @@
           "themeMatched": true
         }
       ],
-      "description": "A two-channel function generator and oscilloscope, a DSP lab with FFT and FIR filters, and a modulation lab from AM to QPSK."
+      "description": "DC, AC and transient circuit simulation, digital logic, sweeps and Monte Carlo analysis, plus a scope, function generator, DSP and modulation labs."
     },
     {
       "id": "ad3d6dbe-8058-42ad-886f-90ca4afe954a",
@@ -216,7 +216,7 @@
           "themeMatched": true
         }
       ],
-      "description": "Reference ESP32 and Arduino builds with wiring diagrams, every part linked to its pinout, ratings, lessons and calculators."
+      "description": "Your NEXUS project library in this browser: circuits, firmware and boards with versions, templates, import, export and engineering reports."
     },
     {
       "id": "0ed03c23-97ee-405c-8a57-6f7459de2a00",

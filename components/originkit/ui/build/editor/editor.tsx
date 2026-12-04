@@ -399,6 +399,7 @@ export default function BuildEditor() {
   return (
     <AppShell section="build" noInspector collapseNav crumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Build", href: "/build" }, ...(ed.hydrated ? [{ label: ed.meta.name }] : [])]}>
       <div className="nx-build flex h-full min-h-0 flex-col" data-mode={ed.prefs.mode}>
+        <h1 className="sr-only">Build: circuit editor{ed.hydrated ? `, ${ed.meta.name}` : ""}</h1>
         <Toolbar ed={ed} file={file} />
         <div className="relative flex min-h-0 flex-1">
           {/* Palette */}
@@ -485,7 +486,7 @@ export default function BuildEditor() {
                       {t.action.label}
                     </button>
                   )}
-                  <button type="button" aria-label="Dismiss" className="shrink-0 cursor-pointer bg-transparent text-[var(--muted)] hover:text-[var(--fg)]" onClick={() => ed.dismiss(t.id)}>
+                  <button type="button" aria-label="Dismiss notice" className="-m-1.5 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded bg-transparent text-[var(--muted)] hover:text-[var(--fg)]" onClick={() => ed.dismiss(t.id)}>
                     <IClose width={13} height={13} />
                   </button>
                 </div>
@@ -556,6 +557,7 @@ export default function BuildEditor() {
         <input
           ref={fileInput}
           type="file"
+          aria-label="Project file to import"
           accept=".json,.nexus.json,application/json"
           className="hidden"
           aria-hidden="true"

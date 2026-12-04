@@ -43,7 +43,7 @@ const LEVELS: Level[] = [
     name: "Professional",
     line: "Design that survives the real world.",
     topics: ["RF and transmission lines", "DSP and modulation", "VLSI and digital design", "PCB layout and EMC"],
-    milestone: { label: "Take a schematic to PCB", href: "#build" },
+    milestone: { label: "Take a schematic to PCB", href: "/build?tab=pcb" },
     stage: "planned",
   },
 ];

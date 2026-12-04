@@ -19,7 +19,7 @@ export default function Projects() {
           outro={
             <p className="flex items-center gap-[var(--space-2)] font-[family-name:var(--font-mono)] text-[12px] tracking-[0.08em] text-[var(--muted)]">
               <span aria-hidden="true" className="size-[6px] rounded-full bg-[var(--accent-2)]" />
-              Project Hub · in development
+              Guided tutorials · in development
             </p>
           }
         />

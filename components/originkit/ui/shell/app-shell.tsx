@@ -269,10 +269,10 @@ export default function AppShell({ section, crumbs, sidebar, sidebarTitle, inspe
               {crumbs.map((c, i) => {
                 const last = i === crumbs.length - 1;
                 return (
-                  <li key={`${c.label}-${i}`} className="flex min-w-0 items-center gap-1.5">
+                  <li key={`${c.label}-${i}`} className={`flex items-center gap-1.5 ${last ? "min-w-0" : "shrink-0"}`}>
                     {i > 0 && <span aria-hidden="true" className="text-[var(--border)]">/</span>}
                     {c.href && !last ? (
-                      <Link href={c.href} className="truncate text-[var(--muted)] hover:text-[var(--fg)]">{c.label}</Link>
+                      <Link href={c.href} className="inline-flex min-h-6 items-center whitespace-nowrap text-[var(--muted)] hover:text-[var(--fg)]">{c.label}</Link>
                     ) : (
                       <span aria-current={last ? "page" : undefined} className={`truncate ${last ? "text-[var(--fg)]" : "text-[var(--muted)]"}`}>{c.label}</span>
                     )}

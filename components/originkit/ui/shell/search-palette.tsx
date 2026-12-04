@@ -84,6 +84,7 @@ export default function SearchPalette({ open, onClose }: { open: boolean; onClos
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={hits[active] ? `${listId}-${active}` : undefined}
+          aria-label="Search NEXUS"
           placeholder="Search lessons, components, calculators, labs…"
           className="h-14 flex-1 border-0 bg-transparent text-[16px] text-[var(--fg)] outline-none placeholder:text-[var(--muted)]"
         />

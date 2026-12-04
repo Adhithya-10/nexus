@@ -12,8 +12,9 @@ const ROADMAP: { name: string; stage: Stage }[] = [
   { name: "Bill of materials & SPICE export", stage: "available" },
   { name: "Save, import & export", stage: "available" },
   { name: "Series-loop mini workspace", stage: "preview" },
-  { name: "Code editor · Arduino, ESP32, Pico", stage: "planned" },
-  { name: "PCB design", stage: "planned" },
+  { name: "Circuit assistant (local rules, not AI)", stage: "available" },
+  { name: "Code editor · Arduino Uno emulation (ESP32, Pico source only)", stage: "preview" },
+  { name: "PCB layout · experimental Gerber export", stage: "preview" },
 ];
 
 export default function Build() {

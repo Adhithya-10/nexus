@@ -42,7 +42,7 @@ export default function Modules() {
           {/* 02 — schematic bleeds to the tile's edges */}
           <Tile span="md:col-span-3 lg:col-span-5" delay={1}>
             <div className={PAD}>
-              <Head n="02" title="Virtual Circuit Lab" status="preview" link={{ href: "/build", label: "Open the Build workspace" }}>
+              <Head n="02" title="Virtual Circuit Lab" status="available" link={{ href: "/build", label: "Open the Build workspace" }}>
                 Close the switch, swap the resistor, and watch Ohm&rsquo;s law decide how bright the LED gets.
               </Head>
             </div>
@@ -57,7 +57,7 @@ export default function Modules() {
               <Head
                 n="03"
                 title="Signal Visualizer"
-                status="preview"
+                status="available"
                 link={{ href: "/simulate", label: "Open the oscilloscope" }}
               >
                 Sweep across the screen to shift the phase of an X–Y trace.
@@ -70,7 +70,7 @@ export default function Modules() {
 
           {/* 04 — tall: board, sketch, tags */}
           <Tile span="md:col-span-3 md:row-span-2 lg:col-span-4 lg:row-span-2" delay={1} className={`gap-[var(--space-5)] ${PAD}`}>
-            <Head n="04" title="Project Hub" status="preview" link={{ href: "/projects", label: "Browse projects" }}>
+            <Head n="04" title="Project Hub" status="available" link={{ href: "/projects", label: "Browse projects" }}>
               Real builds, step by step, from the first blink to a connected sensor network.
             </Head>
             <div className={`${WELL} flex flex-1 items-center justify-center px-[var(--space-5)] pb-[var(--space-5)] pt-[var(--space-7)]`}>

@@ -7,9 +7,9 @@ import CapacitorLab from "@/components/originkit/ui/learn/capacitor-lab";
 
 const ROADMAP: { name: string; stage: Stage }[] = [
   { name: "Capacitor lab", stage: "available" },
-  { name: "Component library & pinouts", stage: "preview" },
+  { name: "Component library & pinouts", stage: "available" },
   { name: "Guided experiments", stage: "development" },
-  { name: "Structured learning paths", stage: "development" },
+  { name: "Structured learning paths", stage: "preview" },
   { name: "Analog, digital & embedded tracks", stage: "planned" },
   { name: "Signal processing & communications", stage: "planned" },
   { name: "RF, microwave & VLSI", stage: "planned" },

@@ -10,8 +10,9 @@ const ROADMAP: { name: string; stage: Stage }[] = [
   { name: "FFT & spectrum analysis", stage: "available" },
   { name: "Modulation & communication systems (educational models)", stage: "available" },
   { name: "DC circuit simulation (MNA, diodes & LEDs)", stage: "available" },
-  { name: "AC, transient & frequency-response analysis", stage: "planned" },
-  { name: "Embedded system simulation", stage: "planned" },
+  { name: "AC, transient & frequency-response analysis", stage: "available" },
+  { name: "Digital logic & advanced analysis (sweeps, Monte Carlo)", stage: "available" },
+  { name: "Arduino Uno firmware emulation", stage: "preview" },
   { name: "Transmission lines & RF tools", stage: "planned" },
 ];
 

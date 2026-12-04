@@ -310,6 +310,7 @@ export default function EmbeddedWorkspace() {
   return (
     <AppShell section="embedded" noInspector collapseNav crumbs={crumbs}>
       <div className="nx-embedded flex h-full min-h-0 flex-col">
+        <h1 className="sr-only">Embedded: firmware workspace</h1>
         <Toolbar e={e} onCompile={() => setDialog({ kind: "compile" })} onImport={() => fileInput.current?.click()} onExample={onExample} onAssemble={onAssemble} />
         <LinkNotices e={e} />
 
@@ -392,6 +393,7 @@ export default function EmbeddedWorkspace() {
         <input
           ref={fileInput}
           type="file"
+          aria-label="Firmware .hex file to import"
           accept=".hex,.ihex,text/plain"
           className="hidden"
           aria-hidden="true"

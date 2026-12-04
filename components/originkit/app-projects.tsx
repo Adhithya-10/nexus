@@ -221,6 +221,7 @@ export default function AppProjects() {
               <input
                 ref={fileRef}
                 type="file"
+                aria-label="Project file to import"
                 accept=".json,.nexus.json,application/json"
                 className="sr-only"
                 tabIndex={-1}
