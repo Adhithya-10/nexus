@@ -190,12 +190,14 @@ export const CAPABILITIES: ReadonlyArray<{ mode: Mode | "shared"; name: string; 
   { mode: "simulate", name: "DSP laboratory (sampling, FFT, FIR)", stage: "available", href: labHref("dsp") },
   { mode: "simulate", name: "Communication laboratory (AM to QPSK)", stage: "available", href: labHref("comms") },
   { mode: "simulate", name: "DC circuit simulation (MNA)", stage: "available", href: "/build?tab=results" },
-  { mode: "simulate", name: "AC & transient analysis", stage: "planned" },
+  { mode: "simulate", name: "AC & transient analysis", stage: "available", href: "/simulate" },
   { mode: "build", name: "Breadboard & schematic editors", stage: "available", href: "/build" },
   { mode: "build", name: "Rule checks, BOM, SPICE & project export", stage: "available", href: "/build?tab=netlist" },
-  { mode: "build", name: "PCB design", stage: "planned" },
+  { mode: "build", name: "PCB layout & Gerber export", stage: "preview", href: "/build?tab=pcb" },
+  { mode: "build", name: "Arduino Uno firmware emulation", stage: "preview", href: "/embedded" },
   { mode: "shared", name: "Engineering Toolkit (27 calculators)", stage: "available", href: "/toolkit" },
   { mode: "shared", name: "Project Hub", stage: "preview", href: "/projects" },
+  { mode: "shared", name: "Circuit assistant (local, rule-based)", stage: "available", href: "/build?tab=assist" },
   { mode: "shared", name: "NEXUS AI", stage: "planned" },
 ];
 
