@@ -3,22 +3,23 @@
 // Transient analysis: settings (tStop, tStep, BE/trapezoidal, initial conditions), a waveform editor per independent
 // source (DC, step, pulse, sine), Run, then the circuit-driven stored-trace oscilloscope.
 //
-// The solver runs on the main thread, so a run is bounded twice: at most UI_MAX_POINTS output points (checked before
-// starting), and a compute budget of BUDGET_MS enforced through solveTransient's abort signal. A run that hits the
-// budget comes back with complete = false and is drawn as a partial trace, marked at the time it stopped.
+// The solve runs in a Web Worker (use-tran-run.ts) with live progress and Cancel; a newer run always supersedes an
+// older one. Requests are checked first against the point and memory limits (lib/nexus/sim/tran-run.ts). Without
+// Worker support it runs in the page with a smaller point cap and a 1 s budget. A run that reaches its compute budget
+// is drawn as a partial trace, marked at the time it stopped.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CircuitDoc } from "@/lib/nexus/circuit/model";
 import { TRAN_TEMPLATES } from "@/lib/nexus/circuit/templates-tran";
-import { solveTransient, type TranConfig, type TranResult, type Waveform } from "@/lib/nexus/sim/transient";
+import { checkTranRequest, TRAN_RUN_LIMITS } from "@/lib/nexus/sim/tran-run";
+import type { TranConfig, Waveform } from "@/lib/nexus/sim/transient";
 import { primaryBtn } from "@/components/originkit/ui/build/editor/ui";
 import { Diagnostics, MY_BUILD, Panel, QField, Select, SourcePicker, fmt, useBuildCircuit, useResolvedSource, type SourceOption } from "./common";
 import TraceScope from "./trace-scope";
+import { useTranRun } from "./use-tran-run";
 
 const OPTIONS: ReadonlyArray<SourceOption> = TRAN_TEMPLATES.map((t) => ({ id: t.id, name: t.name, blurb: t.blurb, build: t.build }));
-export const UI_MAX_POINTS = 100_000;
-const BUDGET_MS = 1000;
 
 type WKind = Waveform["kind"];
 type Cfg = { tStop: number; tStep: number; method: "be" | "trap"; initial: "op" | "zero" | "uic"; sources: Record<string, Waveform> };
@@ -75,67 +76,58 @@ function TranAnalysis({ doc, template, name }: { doc: CircuitDoc; template: stri
     for (const p of srcParts) sources[p.ref] = a?.sources?.[p.ref] ?? { kind: "dc" };
     return { tStop: a?.tStop ?? 5e-3, tStep: a?.tStep ?? 1e-6, method: a?.method ?? "trap", initial: a?.initial ?? "op", sources };
   });
-  const [result, setResult] = useState<{ r: TranResult; key: string; ms: number } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const { state, start, cancel, inWorker } = useTranRun();
   const cfgKey = JSON.stringify(cfg);
-  const points = cfg.tStop / cfg.tStep;
-  const tooMany = !(points <= UI_MAX_POINTS);
-  const badTimes = !(cfg.tStop > 0 && cfg.tStep > 0 && cfg.tStep <= cfg.tStop);
+  const check = useMemo(() => checkTranRequest(doc, cfg, inWorker), [doc, cfg, inWorker]);
+  const busy = state.status === "running";
 
   const run = useCallback(() => {
-    if (tooMany || badTimes) return;
-    setBusy(true);
-    setFailure(null);
-    // Let the "Computing" state paint before the synchronous solve.
-    window.setTimeout(() => {
-      const t0 = performance.now();
-      const signal = {
-        get aborted() {
-          return performance.now() - t0 > BUDGET_MS;
-        },
-      };
-      const config: TranConfig = { tStop: cfg.tStop, tStep: cfg.tStep, method: cfg.method, initial: cfg.initial, ...(cfg.initial === "uic" && tpl?.analysis.ic ? { ic: tpl.analysis.ic } : {}), sources: cfg.sources, ...(tpl?.analysis.switchEvents ? { switchEvents: tpl.analysis.switchEvents } : {}) };
-      let r: TranResult;
-      try {
-        r = solveTransient(doc, config, { signal });
-      } catch (e) {
-        setBusy(false);
-        setResult(null);
-        setFailure((e as Error).message);
-        return;
-      }
-      setResult({ r, key: cfgKey, ms: performance.now() - t0 });
-      setBusy(false);
-    }, 30);
-  }, [cfg, cfgKey, doc, tpl, tooMany, badTimes]);
+    if (!check.ok) return;
+    const config: TranConfig = { tStop: cfg.tStop, tStep: cfg.tStep, method: cfg.method, initial: cfg.initial, ...(cfg.initial === "uic" && tpl?.analysis.ic ? { ic: tpl.analysis.ic } : {}), sources: cfg.sources, ...(tpl?.analysis.switchEvents ? { switchEvents: tpl.analysis.switchEvents } : {}) };
+    start(doc, config, cfgKey);
+  }, [cfg, cfgKey, doc, tpl, check.ok, start]);
 
   // Templates run once on arrival so a deep link opens on a trace.
-  const ran = useRef(false);
+  // (A timer, cleared on cleanup, so a remount — React's development double mount — never strands a killed run.)
+  const runRef = useRef(run);
+  runRef.current = run;
   useEffect(() => {
-    if (!ran.current && tpl) {
-      ran.current = true;
-      run();
-    }
-  }, [run, tpl]);
+    if (!tpl) return;
+    const t = window.setTimeout(() => runRef.current(), 0);
+    return () => window.clearTimeout(t);
+  }, [tpl]);
+
+  // The last completed result stays on screen while a newer run computes, flagged stale when settings differ.
+  const [shown, setShown] = useState<Extract<typeof state, { status: "done" }> | null>(null);
+  useEffect(() => {
+    if (state.status === "done") setShown(state);
+  }, [state]);
+  const result = shown;
+  const failure = state.status === "failed" ? state.message : null;
 
   const setW = (ref: string, w: Waveform) => setCfg((c) => ({ ...c, sources: { ...c.sources, [ref]: w } }));
   const stale = result && result.key !== cfgKey;
-  const r = result?.r;
+  const r = result?.result;
 
   return (
     <>
       <Panel
         title="Transient settings"
         aside={
-          <button type="button" className={primaryBtn} onClick={run} disabled={busy || tooMany || badTimes} aria-busy={busy}>
-            {busy ? "Computing…" : "Run"}
-          </button>
+          busy ? (
+            <button type="button" className={primaryBtn} onClick={cancel}>
+              Cancel
+            </button>
+          ) : (
+            <button type="button" className={primaryBtn} onClick={run} disabled={!check.ok}>
+              Run
+            </button>
+          )
         }
       >
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,150px),1fr))] gap-[var(--space-3)]">
           <QField label="Stop time" value={cfg.tStop} unit="s" min={1e-12} onValue={(v) => setCfg((c) => ({ ...c, tStop: v }))} />
-          <QField label="Time step" value={cfg.tStep} unit="s" min={1e-15} onValue={(v) => setCfg((c) => ({ ...c, tStep: v }))} hint={Number.isFinite(points) ? `${Math.round(points).toLocaleString()} points` : undefined} />
+          <QField label="Time step" value={cfg.tStep} unit="s" min={1e-15} onValue={(v) => setCfg((c) => ({ ...c, tStep: v }))} hint={Number.isFinite(check.points) ? `${check.points.toLocaleString("en")} points` : undefined} />
           <Select label="Integration" value={cfg.method} onChange={(v) => setCfg((c) => ({ ...c, method: v }))} options={[{ v: "trap", label: "Trapezoidal" }, { v: "be", label: "Backward Euler" }]} />
           <Select
             label="Initial conditions"
@@ -144,8 +136,11 @@ function TranAnalysis({ doc, template, name }: { doc: CircuitDoc; template: stri
             options={[{ v: "op", label: "DC operating point" }, { v: "zero", label: "All zero" }, ...(tpl?.analysis.ic ? [{ v: "uic" as const, label: `Example ICs (${Object.entries(tpl.analysis.ic).map(([k, v]) => `${k} = ${v}`).join(", ")})` }] : [])]}
           />
         </div>
-        {tooMany && <p className="m-0 text-[13px] text-[var(--gold)]">{Number.isFinite(points) ? `${Math.round(points).toLocaleString()} points` : "Too many points"}: the in-page limit is {UI_MAX_POINTS.toLocaleString()}. Raise the time step or shorten the stop time.</p>}
-        {badTimes && <p className="m-0 text-[13px] text-[var(--gold)]">Stop time and time step must be positive, with the step no longer than the stop time.</p>}
+        {check.errors.map((e) => (
+          <p key={e} className="m-0 text-[13px] text-[var(--gold)]">
+            {e}
+          </p>
+        ))}
         {srcParts.length > 0 && (
           <div className="flex flex-col gap-[var(--space-3)] border-t border-[var(--border)] pt-[var(--space-3)]">
             <span className="text-[12px] text-[var(--muted)]">Source waveforms (a DC source keeps its part value)</span>
@@ -155,16 +150,29 @@ function TranAnalysis({ doc, template, name }: { doc: CircuitDoc; template: stri
           </div>
         )}
         <p className="m-0 text-[11.5px] leading-[1.5] text-[var(--muted)]">
-          Runs in this page: up to {UI_MAX_POINTS.toLocaleString()} points and a {BUDGET_MS / 1000} s compute budget. A run that reaches the budget is shown as a partial trace. No step-size error control: keep the step at or below a twentieth of the fastest time constant.
+          {inWorker
+            ? `Runs in a background worker: up to ${TRAN_RUN_LIMITS.workerMaxPoints.toLocaleString("en")} steps, ${TRAN_RUN_LIMITS.maxBytes / 1048576} MB of traces and a ${TRAN_RUN_LIMITS.workerBudgetMs / 1000} s compute budget. Cancel stops it at once and discards that run.`
+            : `The background worker is not available here, so the run blocks the page: up to ${TRAN_RUN_LIMITS.mainMaxPoints.toLocaleString("en")} steps and a ${TRAN_RUN_LIMITS.mainBudgetMs / 1000} s compute budget.`}{" "}
+          A run that reaches the budget is shown as a partial trace. No step-size error control: keep the step at or below a twentieth of the fastest time constant.
         </p>
       </Panel>
       <Panel title="Oscilloscope · circuit-driven" className="xl:col-span-2" aside={stale ? <span className="font-[family-name:var(--font-mono)] text-[11px] text-[var(--gold)]">Settings changed: Run again</span> : undefined}>
-        {busy && (
-          <p role="status" className="m-0 text-[13px] text-[var(--accent)]">
-            Computing the transient…
+        {busy && <RunProgress fraction={state.progress} onCancel={cancel} />}
+        {state.status === "cancelled" && (
+          <p role="status" className="m-0 text-[13px] text-[var(--gold)]">
+            Cancelled at {Math.round(state.progress * 100)} %. That run was discarded{result ? "; the trace below is the previous completed run" : ""}.
           </p>
         )}
-        {failure && <p role="alert" className="m-0 text-[13px] text-[var(--gold)]">The transient solver stopped with an internal error: {failure}</p>}
+        {failure && (
+          <p role="alert" className="m-0 text-[13px] text-[var(--gold)]">
+            {failure}
+          </p>
+        )}
+        {result?.budgetReached && !busy && (
+          <p role="status" className="m-0 text-[13px] text-[var(--gold)]">
+            The run reached its {(result.where === "worker" ? TRAN_RUN_LIMITS.workerBudgetMs : TRAN_RUN_LIMITS.mainBudgetMs) / 1000} s compute budget at t = {fmt(result.result.failedAt ?? 0, "s", 4)}: the trace is partial.
+          </p>
+        )}
         {r && (
           <>
             <Diagnostics items={r.diagnostics} />
@@ -174,11 +182,11 @@ function TranAnalysis({ doc, template, name }: { doc: CircuitDoc; template: stri
               <p className="m-0 text-[13px] text-[var(--muted)]">No trace: the analysis could not start.</p>
             )}
             <p className="m-0 font-[family-name:var(--font-mono)] text-[11px] text-[var(--muted)]">
-              {r.stats.points.toLocaleString()} points · {r.stats.steps.toLocaleString()} steps ({r.stats.startupSteps} BE start-up, {r.stats.rejected} rejected) · {r.stats.newtonIterations.toLocaleString()} Newton iterations · {fmt(result!.ms / 1000, "s", 3)} compute
+              {r.stats.points.toLocaleString()} points · {r.stats.steps.toLocaleString()} steps ({r.stats.startupSteps} BE start-up, {r.stats.rejected} rejected) · {r.stats.newtonIterations.toLocaleString()} Newton iterations · {fmt(result!.ms / 1000, "s", 3)} compute {result!.where === "worker" ? "in a worker" : "in the page"}
             </p>
           </>
         )}
-        {!r && !busy && !failure && <p className="m-0 text-[13px] text-[var(--muted)]">Press Run to simulate. The scope shows the solved node voltages; nothing is drawn before a run.</p>}
+        {!r && !busy && !failure && state.status !== "cancelled" && <p className="m-0 text-[13px] text-[var(--muted)]">Press Run to simulate. The scope shows the solved node voltages; nothing is drawn before a run.</p>}
       </Panel>
     </>
   );
@@ -204,5 +212,22 @@ function WaveEditor({ refName, unit, w, onChange }: { refName: string; unit: "V"
       {w.kind === "sine" && [f(`Offset (${unit})`, "vo", unit), f(`Amplitude (${unit})`, "va", unit), f("Frequency", "freq", "Hz", 0), f("Delay", "td", "s", 0), f("Phase (°)", "phaseDeg", "")]}
       {w.kind === "pwl" && <p className="col-span-full m-0 text-[12px] text-[var(--muted)]">{w.points.length} points from the example.</p>}
     </fieldset>
+  );
+}
+
+function RunProgress({ fraction, onCancel }: { fraction: number; onCancel: () => void }) {
+  const pct = Math.round(fraction * 100);
+  return (
+    <div className="flex flex-wrap items-center gap-[var(--space-3)]">
+      <div role="progressbar" aria-label="Transient progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-[6px] min-w-[160px] flex-1 overflow-hidden rounded-full bg-[var(--border)]">
+        <div className="h-full w-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-150 motion-reduce:transition-none" style={{ transform: `scaleX(${fraction})` }} />
+      </div>
+      <span className="font-[family-name:var(--font-mono)] text-[12px] text-[var(--accent)]" aria-live="polite">
+        Computing… {pct} % of simulated time
+      </span>
+      <button type="button" onClick={onCancel} className="min-h-[32px] cursor-pointer rounded-[var(--radius-sm)] border border-[var(--border)] px-3 text-[12.5px] text-[var(--fg)] transition-colors duration-150 hover:border-[var(--gold)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+        Cancel run
+      </button>
+    </div>
   );
 }
