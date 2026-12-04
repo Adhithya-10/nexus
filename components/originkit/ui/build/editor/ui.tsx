@@ -96,11 +96,11 @@ export function Menu({ label, trigger, items, align = "left", className = "" }: 
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKey}
-          className={`absolute top-[calc(100%+6px)] z-50 flex min-w-[236px] flex-col rounded-[var(--radius-md)] border border-[var(--border)] bg-[#0a1020]/98 p-1 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-md ${align === "right" ? "right-0" : "left-0"}`}
+          className={`absolute top-[calc(100%+6px)] z-50 flex max-h-[min(72dvh,600px)] min-w-[236px] flex-col overflow-y-auto overscroll-contain rounded-[var(--radius-md)] border border-[var(--border)] bg-[#0a1020]/98 p-1 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-md ${align === "right" ? "right-0" : "left-0"}`}
         >
           {items.map((it, i) =>
             it.separator ? (
-              <div key={i} className="mx-1 my-1 border-t border-[var(--border)] pt-1.5">
+              <div key={i} className="mx-1 my-1 shrink-0 border-t border-[var(--border)] pt-1.5">
                 {it.label && <span className="px-2 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]/80">{it.label}</span>}
               </div>
             ) : (
@@ -113,7 +113,7 @@ export function Menu({ label, trigger, items, align = "left", className = "" }: 
                   setOpen(false);
                   it.onSelect();
                 }}
-                className="flex h-8 cursor-pointer items-center justify-between gap-4 rounded-[var(--radius-sm)] px-2 text-left text-[13px] text-[var(--fg)] outline-none hover:bg-[rgba(242,245,250,0.06)] focus-visible:bg-[rgba(34,211,238,0.1)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-8 shrink-0 cursor-pointer items-center justify-between gap-4 rounded-[var(--radius-sm)] px-2 text-left text-[13px] text-[var(--fg)] outline-none hover:bg-[rgba(242,245,250,0.06)] focus-visible:bg-[rgba(34,211,238,0.1)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span className="truncate">{it.label}</span>
                 {it.hint && <span className="shrink-0 font-[family-name:var(--font-mono)] text-[10.5px] text-[var(--muted)]">{it.hint}</span>}
@@ -188,6 +188,15 @@ export function Row({ label, children, mono = true, tone }: { label: ReactNode; 
 }
 
 // ---------- Formatting ----------
+
+/** Transistor operating regions (lib/nexus/sim/devices.ts BjtRegion / MosRegion) in words. */
+export const REGION_LABEL: Record<string, string> = {
+  cutoff: "Cut-off",
+  "forward-active": "Forward active",
+  "reverse-active": "Reverse active",
+  saturation: "Saturation",
+  triode: "Triode (linear)",
+};
 
 export const si = (v: number | null | undefined, unit: string, digits = 4) => (v === null || v === undefined || !Number.isFinite(v) ? "—" : formatSI(Math.abs(v) < 1e-15 ? 0 : v, unit, digits).text);
 

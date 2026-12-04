@@ -21,7 +21,11 @@ import {
   writeAutosave,
   type ProjectV2,
 } from "@/lib/nexus/circuit/project";
-import { TEMPLATES, templateById, type Template } from "@/lib/nexus/circuit/templates";
+import { TEMPLATES, type Template } from "@/lib/nexus/circuit/templates";
+import { AC_TEMPLATES } from "@/lib/nexus/circuit/templates-ac";
+import { TRAN_TEMPLATES } from "@/lib/nexus/circuit/templates-tran";
+import { toV2 } from "@/lib/nexus/projects/format";
+import { getEntry, markOpened } from "@/lib/nexus/projects/library";
 import { electricalKey, solveDc, type DcResult } from "@/lib/nexus/sim/dc";
 import type { StoreSpec } from "@/lib/nexus/storage";
 import { useStore } from "@/components/originkit/ui/shell/store";
@@ -54,6 +58,26 @@ export type Toast = { readonly id: number; readonly message: string; readonly to
 type Meta = Omit<ProjectV2, "circuit">;
 
 const storage = () => (typeof window === "undefined" ? undefined : window.localStorage);
+
+// ---------- Examples (DC, AC and transient) ----------
+
+export type TemplateLab = "dc" | "ac" | "tran";
+export const TEMPLATE_GROUPS: ReadonlyArray<{ readonly lab: TemplateLab; readonly label: string; readonly note: string; readonly list: ReadonlyArray<Template> }> = [
+  { lab: "dc", label: "DC", note: "Solved here, live", list: TEMPLATES },
+  { lab: "ac", label: "AC", note: "Frequency response in Simulate", list: AC_TEMPLATES },
+  { lab: "tran", label: "Transient", note: "Waveforms over time in Simulate", list: TRAN_TEMPLATES },
+];
+const ALL_TEMPLATES = TEMPLATE_GROUPS.flatMap((g) => g.list.map((t) => ({ t, lab: g.lab })));
+/** An example from any of the three lists. */
+export const anyTemplateById = (id: string): Template | undefined => ALL_TEMPLATES.find((x) => x.t.id === id)?.t;
+export const templateByName = (name: string): Template | null => ALL_TEMPLATES.find((x) => x.t.name === name)?.t ?? null;
+/** "ac" or "tran" for examples whose analysis lives in Simulate; null for DC (and for no example). */
+export const labOfTemplate = (t: Template | null): "ac" | "tran" | null => {
+  const lab = t ? ALL_TEMPLATES.find((x) => x.t.id === t.id)?.lab : undefined;
+  return lab === "ac" || lab === "tran" ? lab : null;
+};
+/** Simulate's analysis labs. Without an example, Simulate offers the editor's autosave as "My Build circuit". */
+export const simulateHref = (lab: "ac" | "tran", example?: string) => `/simulate?lab=${lab}${example ? `&example=${encodeURIComponent(example)}` : ""}`;
 
 export function posOfBb(doc: CircuitDoc) {
   return (e: End): [number, number] | null => {
@@ -195,7 +219,7 @@ export function useEditor() {
 
   const openTemplate = useCallback(
     (id: string, asNew = true) => {
-      const t = templateById(id);
+      const t = anyTemplateById(id);
       if (!t) return;
       const circuit = t.build();
       if (asNew || empty) load(newProjectV2(t.name, circuit));
@@ -210,36 +234,75 @@ export function useEditor() {
 
   // ---------- Autosave and recovery ----------
   useEffect(() => {
-    const auto = readAutosave(storage());
+    const store = storage();
+    const auto = readAutosave(store);
     const params = new URLSearchParams(window.location.search);
     const example = params.get("example");
+    const projectId = params.get("project");
     const tabParam = params.get("tab");
     if (tabParam === "bb" || tabParam === "sch" || tabParam === "netlist" || tabParam === "results") setTab(tabParam);
     const autoEmpty = !auto || (auto.project.circuit.parts.length === 0 && auto.project.circuit.links.length === 0);
-    if (example && templateById(example)) {
-      if (auto && !auto.clean && !autoEmpty) {
-        saveToLibrary(storage(), { ...auto.project, name: `${auto.project.name} (recovered)` });
-        notify(`Your unsaved “${auto.project.name}” was kept in Open… as a recovered copy.`);
-      }
-      const t = templateById(example)!;
-      load(newProjectV2(t.name, t.build()));
-      setTemplate(t);
-    } else if (auto && !autoEmpty) {
+    const exampleT = example ? anyTemplateById(example) : undefined;
+    // Unsaved work in the recovery copy is kept in Open… (under a new id, so it never overwrites a saved project).
+    const keepUnsaved = (except?: string) => {
+      if (!auto || auto.clean || autoEmpty || auto.project.id === except) return;
+      saveToLibrary(store, newProjectV2(`${auto.project.name} (recovered)`, auto.project.circuit));
+      notify(`Your unsaved “${auto.project.name}” was kept in Open… as a recovered copy.`);
+    };
+    const recover = () => {
+      if (!auto || autoEmpty) return;
       load(auto.project, { saved: auto.clean });
-      const t = TEMPLATES.find((x) => x.name === auto.project.name);
-      if (t) setTemplate(t);
+      setTemplate(templateByName(auto.project.name));
       if (!auto.clean) {
         const when = new Date(auto.savedAt);
         notify(`Recovered your unsaved work from ${when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.`, "info", {
           label: "Start new instead",
           run: () => {
-            saveToLibrary(storage(), { ...auto.project, name: `${auto.project.name} (recovered)` });
+            saveToLibrary(store, newProjectV2(`${auto.project.name} (recovered)`, auto.project.circuit));
             load(newProjectV2("Untitled circuit", emptyDoc()));
             setTemplate(null);
           },
         });
       }
+    };
+
+    // /build?project=<id>: a Project Hub project (v3), opened under the same id so Save updates that one project.
+    let handled = false;
+    if (projectId) {
+      const entry = store ? getEntry(store, projectId) : null;
+      if (!entry || entry.deletedAt) {
+        notify(
+          entry ? `“${entry.project.name}” is in Trash. Restore it in Projects to open it here.` : "That project isn't in this browser's library (it may have been deleted). Showing your last circuit instead.",
+          "warn",
+        );
+      } else {
+        const hub = toV2(entry.project);
+        // The Hub hands a project over by writing it as Build's recovery copy (marked saved). The recovery copy of the same
+        // project wins when it holds unsaved edits or a later save; otherwise the Hub's copy (renamed or edited there) does.
+        const own = auto && auto.project.id === hub.id && !autoEmpty ? auto : null;
+        const useOwn = own !== null && (!own.clean || Date.parse(own.project.updatedAt) >= Date.parse(hub.updatedAt));
+        if (useOwn) {
+          load(own.project, { saved: own.clean });
+          if (!own.clean) notify(`Restored your unsaved changes to “${own.project.name}”.`);
+        } else {
+          keepUnsaved(hub.id);
+          load(hub, { saved: true });
+          notify(`Opened “${hub.name}” from Projects. Save (⌘S) updates the same project.`);
+        }
+        setTemplate(templateByName(useOwn ? own.project.name : hub.name));
+        markOpened(store, hub.id);
+        handled = true;
+      }
+      // Drop ?project= so a later reload restores whatever is open by then (not this project again).
+      params.delete("project");
+      const qs = params.toString();
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
     }
+    if (!handled && exampleT) {
+      keepUnsaved();
+      load(newProjectV2(exampleT.name, exampleT.build()));
+      setTemplate(exampleT);
+    } else if (!handled) recover();
     setHydrated(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -250,6 +313,12 @@ export function useEditor() {
       writeAutosave(storage(), { project: { ...project, updatedAt: new Date().toISOString() }, savedAt: new Date().toISOString(), clean: !dirty });
     }, 800);
     return () => window.clearTimeout(t);
+  }, [project, dirty, hydrated]);
+
+  /** Writes the recovery copy now (before leaving for Simulate, which reads it as "My Build circuit"). */
+  const flushAutosave = useCallback(() => {
+    if (!hydrated) return;
+    writeAutosave(storage(), { project: { ...project, updatedAt: new Date().toISOString() }, savedAt: new Date().toISOString(), clean: !dirty });
   }, [project, dirty, hydrated]);
 
   // ---------- Selection commands ----------
@@ -339,7 +408,9 @@ export function useEditor() {
     save,
     newProject,
     openTemplate,
+    flushAutosave,
     template,
+    templateLab: labOfTemplate(template),
     setTemplate,
     // derived
     netlist,

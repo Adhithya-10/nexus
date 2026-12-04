@@ -3,10 +3,10 @@
 // The Build workspace: palette | canvas (breadboard or schematic) or netlist/results | properties, with a project
 // toolbar on top and a status bar below. Everything edits one CircuitDoc through use-editor.
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { bomCsv, exportProjectJson, importProjectJson } from "@/lib/nexus/circuit/project";
-import { TEMPLATES } from "@/lib/nexus/circuit/templates";
 import { exportSpice } from "@/lib/nexus/sim/spice";
 import AppShell from "@/components/originkit/ui/shell/app-shell";
 import { useReducedMotion } from "@/components/originkit/ui/shell/store";
@@ -21,7 +21,7 @@ import { schematicToSvg, svgToPng } from "./schematic-svg";
 import Toolbar, { type FileActions } from "./toolbar";
 import { EMPTY_SEL, type ViewProps, type WorkspaceTab } from "./types";
 import { IClose, IFit, IPalette, IProps, IZoomIn, IZoomOut, SEV, TB, download, fileSafe } from "./ui";
-import { useEditor, type EditorState } from "./use-editor";
+import { TEMPLATE_GROUPS, labOfTemplate, simulateHref, templateByName, useEditor, type EditorState } from "./use-editor";
 
 type DialogState =
   | { kind: "open" }
@@ -35,29 +35,49 @@ const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isConte
 // ---------- Empty state: examples ----------
 
 function Gallery({ ed, onBlank }: { ed: EditorState; onBlank: () => void }) {
+  const total = TEMPLATE_GROUPS.reduce((n, g) => n + g.list.length, 0);
   return (
     <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center overflow-y-auto p-4">
-      <div className="instrument pointer-events-auto w-full max-w-[640px] overflow-hidden">
-        <div className="flex flex-col gap-1.5 border-b border-[var(--border)] px-5 pb-4 pt-5">
+      <div className="instrument pointer-events-auto my-auto flex max-h-full w-full max-w-[680px] flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-col gap-1.5 border-b border-[var(--border)] px-5 pb-4 pt-5">
           <span className="label">Start from an example</span>
-          <h2 className="m-0 text-[22px] tracking-[-0.02em]">Six circuits, wired on the breadboard and in the schematic.</h2>
-          <p className="m-0 text-[13.5px] leading-[1.55] text-[var(--muted)]">Each one solves with the DC engine and comes with steps to check the answer by hand. Or drag parts from the palette onto the board.</p>
+          <h2 className="m-0 text-[22px] tracking-[-0.02em]">{total} circuits, wired on the breadboard and in the schematic.</h2>
+          <p className="m-0 text-[13.5px] leading-[1.55] text-[var(--muted)]">DC examples solve here as you edit, with steps to check the answer by hand. AC and transient examples open here too; analyse them in Simulate. Or drag parts from the palette onto the board.</p>
         </div>
-        <ol className="m-0 list-none p-0">
-          {TEMPLATES.map((t, i) => (
-            <li key={t.id} className="border-b border-[var(--border)] last:border-b-0">
-              <button type="button" onClick={() => ed.openTemplate(t.id)} className="group grid w-full cursor-pointer grid-cols-[28px_1fr_auto] items-center gap-3 bg-transparent px-5 py-2.5 text-left transition-colors hover:bg-[rgba(34,211,238,0.04)]">
-                <span className="font-[family-name:var(--font-mono)] text-[11px] text-[var(--muted)]">{String(i + 1).padStart(2, "0")}</span>
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-[14px] text-[var(--fg)] group-hover:text-[var(--accent)]">{t.name}</span>
-                  <span className="truncate text-[12.5px] text-[var(--muted)]">{t.blurb}</span>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {TEMPLATE_GROUPS.map((g) => (
+            <section key={g.lab} aria-labelledby={`gallery-${g.lab}`}>
+              <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-3 border-b border-[var(--border)] bg-[#0a1020] px-5 py-2">
+                <h3 id={`gallery-${g.lab}`} className="m-0 font-[family-name:var(--font-mono)] text-[10.5px] font-normal uppercase tracking-[0.14em] text-[var(--accent)]">
+                  {g.label} · {g.list.length}
+                </h3>
+                <span className="flex items-baseline gap-3 text-[11.5px] text-[var(--muted)]">
+                  {g.note}
+                  {g.lab !== "dc" && (
+                    <Link href={simulateHref(g.lab)} className="text-[var(--accent)] hover:underline">
+                      Open {g.label === "AC" ? "AC" : "transient"} lab →
+                    </Link>
+                  )}
                 </span>
-                <span className="font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.1em] text-[var(--gold)]/85">{t.level}</span>
-              </button>
-            </li>
+              </div>
+              <ol className="m-0 list-none p-0">
+                {g.list.map((t, i) => (
+                  <li key={t.id} className="border-b border-[var(--border)] last:border-b-0">
+                    <button type="button" onClick={() => ed.openTemplate(t.id)} className="group grid w-full cursor-pointer grid-cols-[28px_1fr_auto] items-center gap-3 bg-transparent px-5 py-2.5 text-left transition-colors hover:bg-[rgba(34,211,238,0.04)] focus-visible:bg-[rgba(34,211,238,0.06)] focus-visible:outline-none">
+                      <span className="font-[family-name:var(--font-mono)] text-[11px] text-[var(--muted)]">{String(i + 1).padStart(2, "0")}</span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-[14px] text-[var(--fg)] group-hover:text-[var(--accent)]">{t.name}</span>
+                        <span className="truncate text-[12.5px] text-[var(--muted)]">{t.blurb}</span>
+                      </span>
+                      <span className="font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.1em] text-[var(--gold)]/85">{t.level}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
           ))}
-        </ol>
-        <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] bg-[rgba(3,6,12,0.6)] px-5 py-3">
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--border)] bg-[rgba(3,6,12,0.6)] px-5 py-3">
           <span className="text-[12px] text-[var(--muted)]">Everything stays in this browser. Nothing is uploaded.</span>
           <button type="button" onClick={onBlank} className="inline-flex h-8 cursor-pointer items-center rounded-[var(--radius-sm)] border border-[var(--border)] bg-transparent px-3 text-[12.5px] text-[var(--fg)] hover:border-[var(--accent)]/50">
             Start blank
@@ -68,17 +88,26 @@ function Gallery({ ed, onBlank }: { ed: EditorState; onBlank: () => void }) {
   );
 }
 
+/** For an AC or transient example: where its analysis lives. */
+function AnalyseBanner({ ed }: { ed: EditorState }) {
+  const lab = labOfTemplate(ed.template);
+  if (!lab || !ed.template) return null;
+  return (
+    <div className="pointer-events-auto absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-24px)] items-center gap-2.5 rounded-full border border-[var(--accent)]/35 bg-[#03060c]/90 py-1 pl-3 pr-1 text-[12px] text-[var(--muted)] backdrop-blur">
+      <span className="truncate">{lab === "ac" ? "AC example: DC bias solves here; the frequency response is in Simulate." : "Transient example: DC solves here; the waveforms are in Simulate."}</span>
+      <Link href={simulateHref(lab, ed.template.id)} className="inline-flex h-7 shrink-0 items-center rounded-full bg-[var(--accent)]/12 px-3 text-[12px] font-medium text-[var(--accent)] hover:bg-[var(--accent)]/20">
+        Analyse in Simulate →
+      </Link>
+    </div>
+  );
+}
+
 // ---------- Before hydration ----------
 
 // The server and the first client render know nothing of the autosaved project (it lives in localStorage and is read
 // in use-editor's mount effect), so until then the editor shows a neutral loading state instead of an empty
-// "Untitled circuit": no board, no example gallery, and the circuit name and saved dot are kept hidden (as a skeleton).
+// "Untitled circuit": no board, no example gallery, and the toolbar shows a neutral placeholder for the circuit name.
 // The output is the same on the server and on the client's first render, so hydration matches.
-
-const LOADING_CSS = `
-.nx-build[data-loading] div:has(> input[aria-label="Circuit name"]) { border-radius: var(--radius-sm); background: rgba(242,245,250,0.05); }
-.nx-build[data-loading] div:has(> input[aria-label="Circuit name"]) > * { visibility: hidden; }
-`;
 
 function LoadingCanvas() {
   return (
@@ -363,8 +392,7 @@ export default function BuildEditor() {
 
   return (
     <AppShell section="build" noInspector collapseNav crumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Build", href: "/build" }, ...(ed.hydrated ? [{ label: ed.meta.name }] : [])]}>
-      <div className="nx-build flex h-full min-h-0 flex-col" data-mode={ed.prefs.mode} data-loading={ed.hydrated ? undefined : ""}>
-        {!ed.hydrated && <style>{LOADING_CSS}</style>}
+      <div className="nx-build flex h-full min-h-0 flex-col" data-mode={ed.prefs.mode}>
         <Toolbar ed={ed} file={file} />
         <div className="relative flex min-h-0 flex-1">
           {/* Palette */}
@@ -401,6 +429,7 @@ export default function BuildEditor() {
               </div>
             )}
             {showGallery && <Gallery ed={ed} onBlank={() => setBlank(true)} />}
+            {ed.hydrated && !showGallery && (ed.tab === "bb" || ed.tab === "sch") && <AnalyseBanner ed={ed} />}
             {ed.hydrated && ed.tool.kind === "place" && (ed.tab === "bb" || ed.tab === "sch") && (
               <div className="pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full border border-[var(--accent)]/40 bg-[#03060c]/90 px-3 py-1 text-[12px] text-[var(--fg)]">
                 Click the canvas to place · Esc to cancel
@@ -517,7 +546,7 @@ export default function BuildEditor() {
               setDialog(null);
               guardUnsaved("Open circuit", () => {
                 ed.load(p, { saved: true });
-                ed.setTemplate(TEMPLATES.find((t) => t.name === p.name) ?? null);
+                ed.setTemplate(templateByName(p.name));
               });
             }}
           />

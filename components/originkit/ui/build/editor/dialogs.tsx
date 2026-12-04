@@ -6,6 +6,7 @@
 import { useState } from "react";
 
 import { deleteFromLibrary, listLibrary, saveToLibrary, type ProjectV2 } from "@/lib/nexus/circuit/project";
+import { BIG_STEP } from "./a11y";
 import { Dialog, fieldCls, panelBtn, primaryBtn } from "./ui";
 
 const storage = () => (typeof window === "undefined" ? undefined : window.localStorage);
@@ -131,19 +132,46 @@ const SHORTCUTS: ReadonlyArray<[string, string]> = [
   ["?", "This list"],
 ];
 
+/** Keys on a focused part or wire (a11y.ts): they act on that item, or on the whole selection when it is part of it. */
+const ITEM_KEYS: ReadonlyArray<[string, string]> = [
+  ["Tab / ⇧Tab", "Move focus between parts and wires on the canvas"],
+  ["Enter / Space", "Select the focused item (⇧ adds or removes it); Space on a selected switch toggles it"],
+  ["Arrow keys", "Move one grid step (schematic) or one hole (breadboard)"],
+  ["⇧ + Arrow keys", `Move ${BIG_STEP} steps`],
+  ["R", "Rotate 90°"],
+  ["Delete / Backspace", "Delete it"],
+];
+
+function KeyList({ items }: { items: ReadonlyArray<[string, string]> }) {
+  return (
+    <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+      {items.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt>
+            <kbd className="rounded-[4px] border border-[var(--border)] bg-[#03060c] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[11px] text-[var(--fg)]">{k}</kbd>
+          </dt>
+          <dd className="m-0 text-[13px] text-[var(--muted)]">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const groupLabel = "m-0 mb-2.5 font-[family-name:var(--font-mono)] text-[10.5px] font-normal uppercase tracking-[0.14em] text-[var(--muted)]";
+
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Keyboard shortcuts" onClose={onClose}>
-      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-        {SHORTCUTS.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt>
-              <kbd className="rounded-[4px] border border-[var(--border)] bg-[#03060c] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[11px] text-[var(--fg)]">{k}</kbd>
-            </dt>
-            <dd className="m-0 text-[13px] text-[var(--muted)]">{v}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="flex flex-col gap-5">
+        <section aria-labelledby="keys-editor">
+          <h3 id="keys-editor" className={groupLabel}>Editor</h3>
+          <KeyList items={SHORTCUTS} />
+        </section>
+        <section aria-labelledby="keys-item" className="border-t border-[var(--border)] pt-4">
+          <h3 id="keys-item" className={groupLabel}>On a focused part or wire</h3>
+          <KeyList items={ITEM_KEYS} />
+        </section>
+      </div>
     </Dialog>
   );
 }

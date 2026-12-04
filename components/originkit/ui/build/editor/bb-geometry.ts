@@ -32,7 +32,9 @@ export function localBox(kind: string): Box {
     case "pot":
       return [-0.45, -4.55, 4.45, 0.35];
     case "npn":
+    case "pnp":
     case "nmos":
+    case "pmos":
       return [-0.55, -1.15, 2.55, 0.6];
     case "ne555":
     case "74hc00": {

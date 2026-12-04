@@ -2,12 +2,12 @@
 
 // Project toolbar: name, File menu, undo/redo, tools, view tabs, overlays, Run/Auto and Beginner/Pro.
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { WIRE_COLOURS } from "@/lib/nexus/circuit/project";
-import { TEMPLATES } from "@/lib/nexus/circuit/templates";
 import type { WorkspaceTab } from "./types";
-import type { EditorState } from "./use-editor";
+import { TEMPLATE_GROUPS, simulateHref, type EditorState } from "./use-editor";
 import { IFile, IKeyboard, IMore, IPlay, IProbe, IRedo, ISelect, IUndo, IWire, Menu, TB, primaryBtn, type MenuItem } from "./ui";
 
 export type FileActions = {
@@ -34,6 +34,14 @@ const TABS: { v: WorkspaceTab; label: string; short: string }[] = [
 function NameField({ ed }: { ed: EditorState }) {
   const [text, setText] = useState(ed.meta.name);
   useEffect(() => setText(ed.meta.name), [ed.meta.name]);
+  // Until the autosave is restored the name is unknown: a same-size neutral placeholder, not "Untitled circuit".
+  if (!ed.hydrated)
+    return (
+      <div className="flex min-w-0 items-center gap-1.5" aria-hidden="true">
+        <span className="block h-8 w-[clamp(72px,14vw,220px)] min-w-0 rounded-[var(--radius-sm)] bg-[rgba(242,245,250,0.05)]" />
+        <span className="size-1.5 shrink-0" />
+      </div>
+    );
   return (
     <div className="flex min-w-0 items-center gap-1.5">
       <input
@@ -61,7 +69,20 @@ function NameField({ ed }: { ed: EditorState }) {
   );
 }
 
+/** Analyse entries: Simulate's AC and transient labs read the editor's autosave as "My Build circuit". */
+export function analyseItems(go: (href: string) => void): MenuItem[] {
+  return [
+    { label: "AC sweep in Simulate", hint: "Bode", onSelect: () => go(simulateHref("ac")) },
+    { label: "Transient in Simulate", hint: "scope", onSelect: () => go(simulateHref("tran")) },
+  ];
+}
+
 export default function Toolbar({ ed, file }: { ed: EditorState; file: FileActions }) {
+  const router = useRouter();
+  const go = (href: string) => {
+    ed.flushAutosave();
+    router.push(href);
+  };
   const canvas = ed.tab === "bb" || ed.tab === "sch";
   const fileItems: MenuItem[] = [
     { label: "New circuit", onSelect: file.newProject },
@@ -74,8 +95,12 @@ export default function Toolbar({ ed, file }: { ed: EditorState; file: FileActio
     { label: "SPICE netlist", hint: ".cir", onSelect: file.exportSpice, disabled: ed.empty },
     { label: "Schematic SVG", hint: ".svg", onSelect: file.exportSvg, disabled: ed.empty },
     { label: "Schematic PNG", hint: ".png", onSelect: file.exportPng, disabled: ed.empty },
-    { separator: true, label: "Examples" },
-    ...TEMPLATES.map((t) => ({ label: t.name, hint: t.level, onSelect: () => file.openExample(t.id) })),
+    { separator: true, label: "Analyse" },
+    ...analyseItems(go),
+    ...TEMPLATE_GROUPS.flatMap((g): MenuItem[] => [
+      { separator: true, label: `Examples · ${g.label}` },
+      ...g.list.map((t) => ({ label: t.name, hint: t.level, onSelect: () => file.openExample(t.id) })),
+    ]),
     { separator: true },
     { label: "Keyboard shortcuts", hint: "?", onSelect: file.shortcuts },
   ];
@@ -193,6 +218,8 @@ export default function Toolbar({ ed, file }: { ed: EditorState; file: FileActio
             { label: "Fit to view", hint: "F", onSelect: () => ed.handle()?.fit(), disabled: !canvas },
             { label: `${ed.prefs.overlays.voltages ? "Hide" : "Show"} node voltages`, onSelect: () => ed.setPrefs((p) => ({ ...p, overlays: { ...p.overlays, voltages: !p.overlays.voltages } })) },
             { label: `${ed.prefs.overlays.currents ? "Hide" : "Show"} branch currents`, onSelect: () => ed.setPrefs((p) => ({ ...p, overlays: { ...p.overlays, currents: !p.overlays.currents } })) },
+            { separator: true, label: "Analyse" },
+            ...analyseItems(go),
             { separator: true, label: "Experience" },
             { label: `${ed.prefs.mode === "beginner" ? "✓ " : ""}Beginner`, onSelect: () => ed.setPrefs((p) => ({ ...p, mode: "beginner" })) },
             { label: `${ed.prefs.mode === "pro" ? "✓ " : ""}Pro`, onSelect: () => ed.setPrefs((p) => ({ ...p, mode: "pro" })) },

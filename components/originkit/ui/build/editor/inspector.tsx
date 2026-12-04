@@ -11,10 +11,11 @@ import { flipSch, isSeated, moveBb, removeFromBoard, setParam, setRef, setWireCo
 import type { End, Part } from "@/lib/nexus/circuit/model";
 import { LED_MODELS, diodeModelOf, paramOf, specOf, type ParamSpec } from "@/lib/nexus/circuit/parts";
 import { WIRE_COLOURS, engNumber } from "@/lib/nexus/circuit/project";
+import type { TransistorOp } from "@/lib/nexus/sim/dc";
 import { parseQuantity } from "@/lib/nexus/units";
 import Dmm from "./dmm";
-import type { EditorState } from "./use-editor";
-import { IDuplicate, IFlip, IRotate, ITrash, Row, Section, SimTag, fieldCls, panelBtn, si } from "./ui";
+import { simulateHref, type EditorState } from "./use-editor";
+import { IDuplicate, IFlip, IRotate, ITrash, REGION_LABEL, Row, Section, SimTag, fieldCls, panelBtn, si } from "./ui";
 
 // ---------- Parameter fields ----------
 
@@ -168,6 +169,33 @@ function TextField({ id, label, value, hint, onSet }: { id: string; label: strin
 
 // ---------- Part ----------
 
+/** Operating point of a BJT or MOSFET in device terms (terminal currents are into the device). */
+function TransistorRows({ t }: { t: TransistorOp }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[#03060c] px-2.5 py-2">
+      <Row label="Region" mono={false} tone={t.region === "cutoff" ? "muted" : "accent"}>
+        {REGION_LABEL[t.region] ?? t.region}
+      </Row>
+      {t.type === "bjt" ? (
+        <>
+          <Row label="V_BE">{si(t.vbe, "V")}</Row>
+          <Row label="V_CE">{si(t.vce, "V")}</Row>
+          <Row label="I_C">{si(t.ic, "A")}</Row>
+          <Row label="I_B">{si(t.ib, "A")}</Row>
+          <Row label="β (I_C / I_B)">{t.beta === null ? "—" : t.beta.toFixed(1)}</Row>
+        </>
+      ) : (
+        <>
+          <Row label="V_GS">{si(t.vgs, "V")}</Row>
+          <Row label="V_DS">{si(t.vds, "V")}</Row>
+          <Row label="I_D">{si(t.id, "A")}</Row>
+          <Row label="V_th">{si(t.vth, "V")}</Row>
+        </>
+      )}
+    </div>
+  );
+}
+
 function PartPanel({ part, ed }: { part: Part; ed: EditorState }) {
   const spec = specOf(part.kind)!;
   const res = ed.fresh?.parts.find((p) => p.id === part.id);
@@ -252,7 +280,8 @@ function PartPanel({ part, ed }: { part: Part; ed: EditorState }) {
               <Row label={res.p !== null && res.p < 0 ? "Power delivered" : "Power absorbed"} tone="gold">
                 {si(res.p === null ? null : Math.abs(res.p), "W")}
               </Row>
-              {res.state && <Row label="State" mono={false}>{res.state}</Row>}
+              {res.state && !res.transistor && <Row label="State" mono={false}>{res.state}</Row>}
+              {res.transistor && <TransistorRows t={res.transistor} />}
               {led && res.brightness !== undefined && (
                 <div className="flex flex-col gap-1">
                   <span className="text-[12px] text-[var(--muted)]">Relative brightness (I / 20 mA)</span>
@@ -352,7 +381,7 @@ function Guide({ ed }: { ed: EditorState }) {
           <li>Pick the Wire tool (W) and click hole to hole to add jumpers. Hover a hole to see everything it connects to.</li>
           <li>Press Run. Hover parts to read voltages and currents, or open the Results tab.</li>
         </ol>
-        <p className="m-0 text-[11.5px] text-[var(--muted)]">Or open one of the six examples from File ▸ Examples.</p>
+        <p className="m-0 text-[11.5px] text-[var(--muted)]">Or open an example (DC, AC or transient) from File ▸ Examples.</p>
       </Section>
     );
   return (
@@ -367,6 +396,11 @@ function Guide({ ed }: { ed: EditorState }) {
         <span className="block font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--gold)]">Check by hand</span>
         <p className="m-0 mt-1 text-[12.5px] leading-[1.5] text-[var(--fg)]">{t.expect}</p>
       </div>
+      {ed.templateLab && (
+        <Link href={simulateHref(ed.templateLab, t.id)} className="text-[12.5px] text-[var(--accent)] hover:underline">
+          {ed.templateLab === "ac" ? "Analyse in Simulate (AC sweep) →" : "Analyse in Simulate (transient) →"}
+        </Link>
+      )}
     </Section>
   );
 }

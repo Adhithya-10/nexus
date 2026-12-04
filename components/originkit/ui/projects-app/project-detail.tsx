@@ -26,6 +26,7 @@ import {
   type Category,
   type Difficulty,
 } from "@/lib/nexus/projects/format";
+import { projectReportHtml, reportHtmlFile, reportMarkdownFile } from "@/lib/nexus/projects/export";
 import { updateProject, type LibraryEntry } from "@/lib/nexus/projects/library";
 import { BEFORE_RESTORE, SNAPSHOT_LIMITS, clearSnapshots, createSnapshot, deleteSnapshot, duplicateFromSnapshot, listSnapshots, restoreSnapshot, type SnapshotInfo } from "@/lib/nexus/projects/snapshots";
 import { schematicToSvg } from "@/components/originkit/ui/build/editor/schematic-svg";
@@ -547,8 +548,60 @@ function Exports({ entry }: { entry: LibraryEntry }) {
   const bundle = firmwareBundle(p);
   const cfg = simConfigExport(p);
   const notes = notesMarkdown(p);
+  const [reportMsg, setReportMsg] = useState("");
+  const openReport = () => {
+    // The report solves the circuit now, so it is generated only on request.
+    const html = projectReportHtml(p);
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    const w = window.open(url, "_blank");
+    if (w) {
+      w.opener = null;
+      setReportMsg("The report opened in a new tab. Use its Print button to print or save it as PDF.");
+    } else {
+      const f = reportHtmlFile(p);
+      download(f.filename, f.content, f.mime);
+      setReportMsg("The browser blocked the new tab, so the report was downloaded as an HTML file instead.");
+    }
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
   return (
     <ul className="m-0 list-none p-0">
+      <li className="mb-2 flex flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--accent-2)]/35 bg-[rgba(99,102,241,0.07)] px-3.5 py-3">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[13.5px] font-medium text-[var(--fg)]">Engineering report</span>
+          <span className="text-[12.5px] leading-[1.5] text-[var(--muted)]">
+            Metadata, parts with parameters, netlist, the DC operating point solved now (node voltages, part V/I/P, transistor regions, diagnostics), analysis settings, simulation assumptions and solver tolerances, saved results (stale ones flagged) and a firmware summary.
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={primaryBtn} onClick={openReport}>
+            Open printable report
+          </button>
+          <button
+            type="button"
+            className={panelBtn}
+            onClick={() => {
+              const f = reportMarkdownFile(p);
+              download(f.filename, f.content, f.mime);
+            }}
+          >
+            Markdown
+          </button>
+          <button
+            type="button"
+            className={panelBtn}
+            onClick={() => {
+              const f = reportHtmlFile(p);
+              download(f.filename, f.content, f.mime);
+            }}
+          >
+            HTML file
+          </button>
+        </div>
+        <p className="text-[12px] leading-[1.45] text-[var(--muted)]" aria-live="polite">
+          {reportMsg || "SPICE export is validated against NEXUS's own grammar checker only; the report makes no claim of compatibility with other EDA tools."}
+        </p>
+      </li>
       <ExportRow title="Project file" detail="Everything in one .nexus.json (format v3): circuit, notes, tags, firmware, analysis settings and saved results. Import it here or open it in Build.">
         <button type="button" className={primaryBtn} onClick={() => download(projectFileName(p), exportProjectV3Json(p), "application/json")}>
           Download
@@ -569,7 +622,7 @@ function Exports({ entry }: { entry: LibraryEntry }) {
           .md
         </button>
       </ExportRow>
-      <ExportRow title="Simulation settings" detail={cfg ? "Analysis and instrument configuration as JSON, with the circuit's electrical key." : "No analysis or instrument settings are saved with this project yet."}>
+      <ExportRow title="Simulation settings" detail={cfg ? `Analysis and instrument configuration as JSON (${[p.analyses?.dc && "DC", p.analyses?.ac && "AC", p.analyses?.tran && "transient", p.analyses?.digital && "digital"].filter(Boolean).join(", ") || "instruments"}), with the circuit's electrical key.` : "No analysis or instrument settings are saved with this project yet."}>
         <button type="button" className={panelBtn} disabled={!cfg} onClick={() => cfg && download(cfg.filename, cfg.content, cfg.mime)}>
           JSON
         </button>

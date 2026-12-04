@@ -12,9 +12,11 @@ import AppShell, { Inspector, InspectorSection, PropRow } from "@/components/ori
 import { WorkspaceBody, WorkspaceHeader } from "@/components/originkit/ui/shell/controls";
 import { useStore, useTrackRecent } from "@/components/originkit/ui/shell/store";
 import { download, panelBtn, primaryBtn, tbBtn } from "@/components/originkit/ui/build/editor/ui";
-import { CATEGORIES, CATEGORY_LABEL, DIFFICULTIES, DIFFICULTY_LABEL, exportProjectV3Json, projectFileName, type Category, type Difficulty, type NewProjectInit } from "@/lib/nexus/projects/format";
+import { CATEGORIES, CATEGORY_LABEL, DIFFICULTIES, DIFFICULTY_LABEL, exportProjectV3Json, projectFileName, type Category, type Difficulty, type NewProjectInit, type ProjectV3 } from "@/lib/nexus/projects/format";
+import { projectFromTemplate, type TemplateLink } from "@/lib/nexus/projects/templates";
 import {
   TRASH_DAYS,
+  addProject,
   createProject,
   deleteForever,
   duplicateProject,
@@ -133,6 +135,20 @@ export default function AppProjects() {
   const create = (init: NewProjectInit, open: boolean) => {
     const p = hub.run((s) => createProject(s, init), (v) => (open ? null : `Created “${v.name}”.`), (v) => ({ label: "Show", run: () => setDetailId(v.id) }));
     if (p && open) goBuild(p.id);
+  };
+
+  const createFromTemplate = (templateId: string, projectName: string): ProjectV3 | null =>
+    hub.run(
+      (s) => {
+        const p = projectFromTemplate(templateId, new Date(), { name: projectName });
+        return p ? addProject(s, p) : { ok: false as const, error: "That template is not available." };
+      },
+      () => null,
+    );
+
+  const openLink = (link: TemplateLink, p: ProjectV3) => {
+    if (link.kind === "build") return goBuild(p.id);
+    router.push(link.href);
   };
 
   const onImport = async (file: File) => {
@@ -306,7 +322,7 @@ export default function AppProjects() {
             {lib && active.length === 0 ? (
               <div className="instrument flex flex-col items-start gap-3 px-6 py-8">
                 <h2 className="text-[20px] leading-[1.2]">No projects yet</h2>
-                <p className="max-w-[60ch] text-[14.5px] leading-[1.6]">Start a blank circuit or one of Build&apos;s worked examples, or import a .nexus.json file. Circuits you save in Build appear here too.</p>
+                <p className="max-w-[60ch] text-[14.5px] leading-[1.6]">Start from an engineering template (LED, divider, bridge, transistor switch, RC, filters, resonance, a full adder, Arduino blink), a blank circuit or one of Build&apos;s worked examples, or import a .nexus.json file. Circuits you save in Build appear here too.</p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className={`${primaryBtn} h-9`} onClick={() => setCreating(true)}>
                     New project
@@ -408,7 +424,7 @@ export default function AppProjects() {
         />
       )}
 
-      {creating && <NewProjectDialog onCreate={create} onClose={() => setCreating(false)} />}
+      {creating && <NewProjectDialog onCreate={create} onCreateFromTemplate={createFromTemplate} onOpenLink={openLink} onShow={(id) => setDetailId(id)} onClose={() => setCreating(false)} />}
 
       {importErrors && (
         <Modal

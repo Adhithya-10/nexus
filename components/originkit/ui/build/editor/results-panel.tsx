@@ -6,7 +6,7 @@
 import { specOf } from "@/lib/nexus/circuit/parts";
 import { DEFAULTS } from "@/lib/nexus/sim/dc";
 import type { EditorState } from "./use-editor";
-import { IPlay, SevChip, primaryBtn, si } from "./ui";
+import { IPlay, REGION_LABEL, SevChip, primaryBtn, si } from "./ui";
 
 const th = "px-3 py-1.5 font-normal";
 const td = "px-3 py-1.5 font-[family-name:var(--font-mono)] text-[12.5px] tabular-nums";
@@ -23,9 +23,10 @@ function Assumptions() {
         <li>DC steady state: capacitors are open circuits; ideal inductors are shorts (0 V branches, current reported).</li>
         <li>Ideal independent sources (no internal resistance, no limits); ideal switches (0 Ω closed, open = no connection); ideal wires.</li>
         <li>Diodes and LEDs: Shockley equation with series resistance, Vt at 27 °C. Newton–Raphson with SPICE pnjlim junction limiting; gmin = {DEFAULTS.gmin} S across each junction.</li>
+        <li>Transistors: BJTs (NPN, PNP) with the transport Ebers–Moll model and forward Early effect; MOSFETs (NMOS, PMOS) with the level-1 square law. The operating region is reported for each.</li>
         <li>Convergence: reltol {DEFAULTS.reltol}, vntol {DEFAULTS.vntol * 1e6} µV, abstol {DEFAULTS.abstol} A, at most {DEFAULTS.maxIter} iterations; then gmin stepping and source stepping.</li>
         <li>Before solving: ground required; voltage-source loops, contradictory sources, current-source cut-sets and floating islands are detected. If anything fails, no values are shown.</li>
-        <li>Not modelled: temperature, tolerance, reverse breakdown, transistors and ICs (design-only), time-varying behaviour (transient and AC are later phases).</li>
+        <li>Not modelled here: temperature, tolerance, reverse breakdown, ICs and microcontrollers (design-only), device capacitances. AC sweeps and transient waveforms run in Simulate.</li>
         <li>Current arrows on the canvas show the calculated current's direction and relative size; they are not a simulation of electron motion.</li>
       </ul>
     </details>
@@ -83,6 +84,7 @@ export default function ResultsPanel({ ed }: { ed: EditorState }) {
     const delivered = sources.reduce((s, p) => s - p.p!, 0);
     const absorbed = r.parts.filter((p) => p.p !== null && p.p > 0).reduce((s, p) => s + p.p!, 0);
     const balanceOk = Math.abs(r.stats.powerSum) <= 1e-9 * r.stats.powerScale + 1e-15;
+    const transistors = r.parts.flatMap((p) => (p.transistor ? [{ p, t: p.transistor }] : []));
     body = (
       <>
         {r.diagnostics.length > 0 && (
@@ -129,7 +131,7 @@ export default function ResultsPanel({ ed }: { ed: EditorState }) {
                     <td className={`${td} text-right text-[var(--fg)]`}>{si(p.v, "V")}</td>
                     <td className={`${td} text-right text-[var(--fg)]`}>{si(p.i, "A")}</td>
                     <td className={`${td} text-right ${p.p !== null && p.p < 0 ? "text-[var(--accent)]" : "text-[var(--gold)]"}`}>{si(p.p, "W")}</td>
-                    <td className="px-3 py-1.5 text-[12px] text-[var(--muted)]">{p.state ?? ""}</td>
+                    <td className={`px-3 py-1.5 text-[12px] ${p.transistor && p.transistor.region !== "cutoff" ? "text-[var(--accent)]" : "text-[var(--muted)]"}`}>{p.transistor ? REGION_LABEL[p.transistor.region] ?? p.state : p.state ?? ""}</td>
                   </tr>
                 ))}
               </tbody>
@@ -137,6 +139,40 @@ export default function ResultsPanel({ ed }: { ed: EditorState }) {
             <p className="m-0 border-t border-[var(--border)] px-3 py-2 text-[11.5px] leading-[1.5] text-[var(--muted)]">Sign convention: V and I from the part's first terminal to its second (passive convention). P &gt; 0 absorbs, P &lt; 0 delivers (sources).</p>
           </section>
         </div>
+        {transistors.length > 0 && (
+          <section className="instrument overflow-x-auto" aria-label="Transistor operating points">
+            <div className="border-b border-[var(--border)] px-4 py-2.5 font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">Transistor operating points</div>
+            <table className="w-full min-w-[620px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-[var(--border)] font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">
+                  <th className={th}>Part</th>
+                  <th className={th}>Region</th>
+                  <th className={`${th} text-right`}>V_BE / V_GS</th>
+                  <th className={`${th} text-right`}>V_CE / V_DS</th>
+                  <th className={`${th} text-right`}>I_C / I_D</th>
+                  <th className={`${th} text-right`}>I_B</th>
+                  <th className={`${th} text-right`}>β</th>
+                </tr>
+              </thead>
+              <tbody>
+                {transistors.map(({ p, t }) => (
+                  <tr key={p.id} className={`cursor-pointer border-t border-[var(--border)] hover:bg-[rgba(242,245,250,0.02)] ${ed.selection.parts.includes(p.id) ? "bg-[rgba(34,211,238,0.05)]" : ""}`} onClick={() => ed.setSelection({ parts: [p.id], links: [], nodes: [] })}>
+                    <td className="px-3 py-1.5 text-[12.5px]">
+                      <span className="font-[family-name:var(--font-mono)] text-[var(--fg)]">{p.ref}</span> <span className="text-[var(--muted)]">{t.polarity.toUpperCase()}</span>
+                    </td>
+                    <td className={`px-3 py-1.5 text-[12px] ${t.region === "cutoff" ? "text-[var(--muted)]" : "text-[var(--accent)]"}`}>{REGION_LABEL[t.region] ?? t.region}</td>
+                    <td className={`${td} text-right text-[var(--fg)]`}>{si(t.type === "bjt" ? t.vbe : t.vgs, "V")}</td>
+                    <td className={`${td} text-right text-[var(--fg)]`}>{si(t.type === "bjt" ? t.vce : t.vds, "V")}</td>
+                    <td className={`${td} text-right text-[var(--gold)]`}>{si(t.type === "bjt" ? t.ic : t.id, "A")}</td>
+                    <td className={`${td} text-right text-[var(--fg)]`}>{t.type === "bjt" ? si(t.ib, "A") : "—"}</td>
+                    <td className={`${td} text-right text-[var(--fg)]`}>{t.type === "bjt" && t.beta !== null ? t.beta.toFixed(1) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="m-0 border-t border-[var(--border)] px-3 py-2 text-[11.5px] leading-[1.5] text-[var(--muted)]">Voltages are actual terminal differences (negative for PNP and PMOS in normal use); currents flow into the device terminal. MOSFET gates draw no DC current.</p>
+          </section>
+        )}
         <section className="instrument grid gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Checks">
           {[
             ["Sources deliver", si(delivered, "W")],
