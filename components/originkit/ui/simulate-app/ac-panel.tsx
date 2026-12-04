@@ -261,8 +261,8 @@ function Bode({ data, label }: { data: BodeD; label: string }) {
               <text x={L - 6} y={yP(v)} textAnchor="end" dominantBaseline="middle" fontSize={10.5} fill={TRACE.muted} className={axisText}>{v}°</text>
             </g>
           ))}
-          {majors.map((m) => (
-            <text key={`fl${m}`} x={xOf(m)} y={y2top + H2 + 16} textAnchor="middle" fontSize={10.5} fill={TRACE.muted} className={axisText}>{fLabel(m)}</text>
+          {majors.map((m, i) => (
+            <text key={`fl${m}`} x={xOf(m)} y={y2top + H2 + 16} textAnchor={i === majors.length - 1 && majors.length > 1 ? "end" : i === 0 ? "start" : "middle"} fontSize={10.5} fill={TRACE.muted} className={axisText}>{fLabel(m)}</text>
           ))}
           <text x={L + 6} y={top + 13} fontSize={11} fill={TRACE.ch1} className={axisText}>|H| dB</text>
           <text x={L + 6} y={y2top + 13} fontSize={11} fill={TRACE.math} className={axisText}>phase °</text>
