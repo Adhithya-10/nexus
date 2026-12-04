@@ -1,15 +1,15 @@
 "use client";
 
-// /build — the NEXUS Build workspace: an interactive breadboard and schematic editor over one canonical circuit
-// model (lib/nexus/circuit), with live electrical rule checks, a real DC solver (lib/nexus/sim/dc: MNA + Newton for
-// diodes/LEDs), DC instruments, local projects with autosave, and JSON / BOM / SPICE / SVG / PNG export.
-// Deep links: /build?tab=bb|sch|netlist|results, /build?example=<DC, AC or transient template id> and
-// /build?project=<Project Hub id> (opens that project under its own id, so Save updates it and the Hub keeps one entry).
+// /build: a thin wrapper so this page's code (ui/pages/build-page.tsx) loads only on this page. Every page renders through
+// one route, so a static import here would put it in every page's bundle, the homepage's included. Still
+// server-rendered: headings and text are in the HTML.
 
-import BuildEditor from "@/components/originkit/ui/build/editor/editor";
-import { useTrackRecent } from "@/components/originkit/ui/shell/store";
+import dynamic from "next/dynamic";
+
+import PageLoading from "@/components/originkit/ui/pages/loading";
+
+const Page = dynamic(() => import("@/components/originkit/ui/pages/build-page"), { loading: () => <PageLoading label="Build" /> });
 
 export default function AppBuild() {
-  useTrackRecent({ kind: "page", id: "build", title: "Build workspace", href: "/build" });
-  return <BuildEditor />;
+  return <Page />;
 }
