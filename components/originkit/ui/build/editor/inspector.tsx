@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { describeBus, holeById } from "@/lib/nexus/circuit/board";
-import { flipSch, isSeated, moveBb, removeFromBoard, setParam, setRef, setWireColour } from "@/lib/nexus/circuit/edit";
+import { addWire, flipSch, isSeated, moveBb, removeFromBoard, setParam, setRef, setWireColour } from "@/lib/nexus/circuit/edit";
 import type { End, Part } from "@/lib/nexus/circuit/model";
 import { LED_MODELS, diodeModelOf, paramOf, specOf, type ParamSpec } from "@/lib/nexus/circuit/parts";
 import { WIRE_COLOURS, engNumber } from "@/lib/nexus/circuit/project";
@@ -267,6 +267,8 @@ function PartPanel({ part, ed }: { part: Part; ed: EditorState }) {
         )}
       </Section>
 
+      <Connections part={part} ed={ed} />
+
       {(ed.fresh || ed.stale || ed.failed) && spec.sim === "supported" && part.kind !== "ground" && (
         <Section title="DC result">
           {ed.stale ? (
@@ -313,6 +315,89 @@ function PartPanel({ part, ed }: { part: Part; ed: EditorState }) {
         )}
       </Section>
     </>
+  );
+}
+
+// ---------- Connections (keyboard wiring) ----------
+
+// A keyboard and screen-reader way to wire: pick one of this part's pins and any other part's pin, then Connect.
+// It writes the same model edit as the schematic's "route this connection" click (addWire with pin ends and an
+// empty schematic route), so the netlist, both views, undo and the simulators all see an ordinary wire.
+function Connections({ part, ed }: { part: Part; ed: EditorState }) {
+  const spec = specOf(part.kind)!;
+  const netOf = (partId: string, pin: string) => {
+    const key = ed.netlist.uf.find(`p:${partId}.${pin}`);
+    return ed.netlist.nets.find((n) => n.key === key)?.name ?? "not connected";
+  };
+  const targets = ed.doc.parts.flatMap((p) => {
+    if (p.id === part.id) return [];
+    const s = specOf(p.kind);
+    return (s?.pins ?? []).map((q) => ({ v: `${p.id}|${q.id}`, label: `${p.ref} · ${q.name}`, part: p.id, pin: q.id }));
+  });
+  const [from, setFrom] = useState(spec.pins[0]?.id ?? "");
+  const [to, setTo] = useState(targets[0]?.v ?? "");
+  useEffect(() => {
+    setFrom(spec.pins[0]?.id ?? "");
+  }, [part.id, spec.pins]);
+  useEffect(() => {
+    if (!targets.some((t) => t.v === to)) setTo(targets[0]?.v ?? "");
+  }, [targets, to]);
+  const connect = () => {
+    const t = targets.find((x) => x.v === to);
+    if (!t || !from) return;
+    const r = addWire(ed.doc, { t: "pin", part: part.id, pin: from }, { t: "pin", part: t.part, pin: t.pin }, { sch: { points: [] } });
+    const fromName = spec.pins.find((p) => p.id === from)?.name ?? from;
+    if (r.ok) ed.commit(r.doc, `Wire added: ${part.ref}.${fromName} to ${t.label.replace(" · ", ".")}.`);
+    else ed.notify(r.message ?? "Could not add that wire", "warn");
+  };
+  const idFrom = `conn-from-${part.id}`;
+  const idTo = `conn-to-${part.id}`;
+  return (
+    <Section title="Connections" defaultOpen={false}>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={`${part.ref} pins and their nets`}>
+        {spec.pins.map((p) => (
+          <li key={p.id}>
+            <Row label={<span className="font-[family-name:var(--font-mono)] text-[11.5px]">{p.name}</span>} tone="accent">
+              {netOf(part.id, p.id)}
+            </Row>
+          </li>
+        ))}
+      </ul>
+      {targets.length > 0 ? (
+        <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-2">
+          <div className="flex flex-col gap-1">
+            <label htmlFor={idFrom} className="text-[12px] text-[var(--muted)]">
+              Connect pin
+            </label>
+            <select id={idFrom} className={`${fieldCls} cursor-pointer`} value={from} onChange={(e) => setFrom(e.target.value)}>
+              {spec.pins.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {part.ref} · {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={idTo} className="text-[12px] text-[var(--muted)]">
+              To
+            </label>
+            <select id={idTo} className={`${fieldCls} cursor-pointer`} value={to} onChange={(e) => setTo(e.target.value)}>
+              {targets.map((t) => (
+                <option key={t.v} value={t.v}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="button" className={`${panelBtn} w-full`} onClick={connect}>
+            Connect with a wire
+          </button>
+          <p className="m-0 text-[11.5px] leading-[1.5] text-[var(--muted)]">Adds an ordinary wire, drawn straight in the schematic. Undo removes it.</p>
+        </div>
+      ) : (
+        <p className="m-0 text-[11.5px] text-[var(--muted)]">Add another part to connect to.</p>
+      )}
+    </Section>
   );
 }
 

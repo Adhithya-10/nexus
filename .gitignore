@@ -6,3 +6,4 @@ next-env.d.ts
 
 # OriginKit Builder: the app's own (where this site is published, its History, its password's key)
 .originkit/
+.playwright-mcp/
