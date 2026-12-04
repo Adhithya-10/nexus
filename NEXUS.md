@@ -4,6 +4,13 @@ NEXUS is an electronics engineering workspace built around **Learn · Build · S
 
 ## Resume point
 
+**Phase 14 (release readiness) in progress.** Done, each committed:
+- **M2a** (bb30a41): external numerical validation against ngspice-45.2 (`tools/validation/ngspice-compare.ts`, results in `docs/VALIDATION.md`, frozen in `__tests__/ngspice-reference.test.ts`, 13 tests).
+- **M3a** (faa3780): independent Gerber/Excellon parse with tracespace gerber-parser/plotter (`tools/validation/gerber-compare.ts`); roundrect corner radii made exact; KiCad `FORMAT` line in drill files.
+- **M3b** (28bf4db): Bourns 3386P trimmer and Vishay IM-1 axial inductor footprints; external check 147/147 on 6 boards. Tests intentionally updated: `pcb-core` "unverified parts stay unmapped" (pot and inductor are now mapped) and "parts with no verified footprint" (uses a P-MOSFET instead of a pot).
+
+**Next:** M2 analysis/worker checks in a real browser → M1 route audit → M4/M5 (first-run intro, contextual help) → M6 performance (production build, Lighthouse) → M7 accessibility → M8 persistence/import limits → M9 docs (README, guides) → M10 metadata/v1.0.0-beta → M11 end-to-end → final regression.
+
 **Cycle 4 (Phases 11–13) is complete.** Checkpoints: 9dc54a0, 0e0fcfd (engines and tests), 3ef1185 (project format v3 with `pcb` and analysis set-ups), ff92d1a (Build: Assistant and PCB tabs), ef6bf91 (Simulate: Advanced analysis lab; Learn → assistant link), then the completion commit. 534/534 tests, tsc clean, `next build` OK. **Phase 14 has not been started.**
 
 Cycle 3 (Phases 8–10) is complete, including the completion pass. Checkpoints: 9426755, 8f8add0, 555c07e, 594847f (Cycle 3), then 172435f (M1 transient worker), 5ae39eb (M2 embedded deep links), 7516bfb (M3 transistors in AC and transient), 264169d (M4 reference cases), and the final M5/M6 commit. 392/392 tests, tsc clean, `next build` OK (46 static pages). **Phase 11 has not been started.**
