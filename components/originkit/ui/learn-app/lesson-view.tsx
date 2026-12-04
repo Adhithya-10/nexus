@@ -71,6 +71,19 @@ function WorkedExampleView({ slug }: { slug: string }) {
   );
 }
 
+/** The Build example that practises each lesson (Build's File → Examples ids); from Build, File → "AC sweep / Transient in Simulate" continues. */
+const PRACTICE: Record<string, { example: string; name: string }> = {
+  "voltage-current-resistance": { example: "led-resistor", name: "LED and series resistor" },
+  "ohms-law": { example: "led-resistor", name: "LED and series resistor" },
+  "series-parallel": { example: "parallel", name: "parallel resistor network" },
+  "kirchhoffs-laws": { example: "wheatstone", name: "Wheatstone bridge" },
+  "capacitors-charging": { example: "tran-rc-charge", name: "RC charging circuit" },
+  inductors: { example: "tran-rl-rise", name: "RL current rise circuit" },
+  "diodes-leds": { example: "led-resistor", name: "LED and series resistor" },
+  "transistors-mosfets": { example: "npn-led-switch", name: "NPN LED switch" },
+  "resistor-colour-codes": { example: "divider", name: "voltage divider" },
+};
+
 export default function LessonView({ slug }: { slug: string }) {
   const meta = lessonBySlug(slug)!;
   const content = LESSON_CONTENT[slug];
@@ -255,6 +268,11 @@ export default function LessonView({ slug }: { slug: string }) {
           </InspectorSection>
         )}
         <InspectorSection title="Practise">
+          {PRACTICE[slug] && (
+            <Link href={`/build?example=${PRACTICE[slug].example}`} className="inline-flex min-h-9 items-center text-[13.5px] text-[var(--accent)] hover:underline">
+              Open the {PRACTICE[slug].name} in Build →
+            </Link>
+          )}
           <p className="m-0 text-[12.5px] leading-relaxed text-[var(--muted)]">
             Build a circuit and ask the assistant about it: it explains, diagnoses and checks your circuit from the solved results, on this device.
           </p>

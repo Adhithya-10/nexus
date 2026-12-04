@@ -1,10 +1,16 @@
 # NEXUS — engineering notes
 
-NEXUS is an electronics engineering workspace built around **Learn · Build · Simulate**. This file records the architecture, what is complete, how it was verified, and what remains. Last updated: Cycle 4 (Phases 11–13 finished and verified, 2026-12-04).
+NEXUS is an electronics engineering workspace built around **Learn · Build · Simulate**. This file records the architecture, what is complete, how it was verified, and what remains. Last updated: Phase 14 complete, **v1.0.0-beta** (2026-12-04).
 
 ## Resume point
 
-**Phase 14 (release readiness) in progress.** Done, each committed:
+**Phase 14 is complete: NEXUS v1.0.0-beta** (local tag `v1.0.0-beta`, not pushed or deployed). Release notes: `docs/RELEASE-NOTES-1.0.0-beta.md`; `CHANGELOG.md`. Final session, each committed:
+- **M7 keyboard wiring** (c383a5d): Build inspector → **Connections** lists each pin's net and connects a pin to any other part's pin with the same `addWire(pin, pin, { sch: { points: [] } })` the schematic uses (undoable, announced in the live region). `keyboard-wiring.test.ts` (4).
+- **M11 acceptance on the production build** (three parallel Playwright runs, headless Chrome, `next start`): every workflow listed under Verification → Phase 14 final. Found and fixed (cc8850d): **data loss** — Build's save over an unreadable `nexus.build.library` replaced it and the Hub then trashed mirrored projects with a false message; now `storage.write` keeps unreadable data under `<key>.damaged` first, the Hub lists that copy (Download / Delete the old copy) and re-mirrors instead of trashing (`storage-damaged.test.ts`, 4). Toolkit scaled a typed unit twice (`unitFactor`, +1 test). Build → Simulate opened an example instead of My Build. `?example=` stayed in the URL (a reload hid saved work); unknown example ids and an unreadable recovery copy were silent.
+- **M7 focus management** (8cbb09d): `ui/shared/modal-focus.ts` (focus in, Tab loop, Escape from anywhere, focus back to the opener captured at first render) in Build's Dialog, PCB sync and assistant review dialogs; menus focus their button before running an item and on Escape; phone drawer focuses Close and returns to the menu button; Build view tabs scroll and the Auto toggle folds into More tools below 900 px (all six tabs reachable at 390/768/1024); CodeMirror states "press Escape, then Tab" to leave; axe fixes (search and pin button names, analyser `group`, focusable table regions, comment contrast, decorative breadboard art hidden). axe-core WCAG 2.1 A/AA: **0 violations on 8 of 9 pages**; Build keeps 1 (experimental label-content-name-mismatch on the bench-supply part: its drawn readout is not in its name, even with the art aria-hidden).
+- **Release** (this commit): lessons open a matching Build example; README (deployment, licensing, limits), user guide, CHANGELOG, release notes.
+
+Earlier Phase 14 milestones:
 - **M2a** (bb30a41): external numerical validation against ngspice-45.2 (`tools/validation/ngspice-compare.ts`, results in `docs/VALIDATION.md`, frozen in `__tests__/ngspice-reference.test.ts`, 13 tests).
 - **M3a** (faa3780): independent Gerber/Excellon parse with tracespace gerber-parser/plotter (`tools/validation/gerber-compare.ts`); roundrect corner radii made exact; KiCad `FORMAT` line in drill files.
 - **M3b** (28bf4db): Bourns 3386P trimmer and Vishay IM-1 axial inductor footprints; external check 147/147 on 6 boards. Tests intentionally updated: `pcb-core` "unverified parts stay unmapped" (pot and inductor are now mapped) and "parts with no verified footprint" (uses a P-MOSFET instead of a pot).
@@ -43,7 +49,7 @@ NEXUS is an electronics engineering workspace built around **Learn · Build · S
 
   \* the remaining contrast failures (faded small labels, code-editor line numbers) were fixed after this run; not re-measured. Fixes: the workspace guide is now in the server HTML (was client-only: 8.5 s render delay on mobile and a 0.21 layout shift); a duplicate render-blocking Inter `@import` in globals.css removed (first paint 1.9 → 0.9 s on mobile; the trade-off is that Lighthouse's LCP now lands on the web-font swap, which is why Toolkit/Components/Embedded mobile read lower); sidebar/label contrast; a valid `<dl>` in Home's mini workspace; site icon on lesson and component pages (their `/favicon.ico` 404 was the console error). Remaining cost: Build on mobile hydrates a large editor (framework chunk ~0.7 s scripting); the homepage NX-01 WebGL loads after first paint.
 
-**Next:** M7 accessibility in a real browser (agent-browser on the dev preview; keyboard through Build/PCB/Embedded, dialog focus, results text, reduced motion, WebGL fallback; drawing a new wire needs a pointer: document as a beta limitation) → M11 end-to-end incl. exported files → final regression → README/CHANGELOG/release notes → local tag `v1.0.0-beta` → completion report.
+**Was next (now done):** M7 accessibility in a real browser (agent-browser on the dev preview; keyboard through Build/PCB/Embedded, dialog focus, results text, reduced motion, WebGL fallback; drawing a new wire needs a pointer: document as a beta limitation) → M11 end-to-end incl. exported files → final regression → README/CHANGELOG/release notes → local tag `v1.0.0-beta` → completion report.
 
 **Cycle 4 (Phases 11–13) is complete.** Checkpoints: 9dc54a0, 0e0fcfd (engines and tests), 3ef1185 (project format v3 with `pcb` and analysis set-ups), ff92d1a (Build: Assistant and PCB tabs), ef6bf91 (Simulate: Advanced analysis lab; Learn → assistant link), then the completion commit. 534/534 tests, tsc clean, `next build` OK. **Phase 14 has not been started.**
 
@@ -276,6 +282,25 @@ components/originkit/ui/
 
 ## Verification
 
+**Phase 14 final (v1.0.0-beta), production build (`next build` + `next start`), headless Chrome 158 via playwright-core**
+- Unit and numerical tests: **557 pass, 0 fail** (93 suites; 548 before this session + keyboard wiring 4, damaged-storage guard 4, toolkit typed unit 1); tsc 0 errors; `next build` OK, 46 static pages.
+- 1 Learn → Build → Simulate: lesson → Build (lessons now open a matching example) → File → AC sweep in Simulate opens **My Build** (fixed): RC low-pass with R1 = 2 kΩ, −3 dB at **79.6 Hz, −45.0°** (79.577 Hz).
+- 2 Sync: divider 9 V 10k/4.7k → 2.878 V in both views; R2 = 10k in the schematic → **4.500 V** in both; back to 4.7k from the breadboard → 2.878 V.
+- 3 DC VOUT 2.8776 V, power balance −2.2e-19 W; AC "−3 dB at 159 Hz (−45.0°)"; transient V(VC) 4.966 V at 5τ, 5,001 points in the worker; digital full adder 8-row truth table.
+- 4 Analysis: sweep 9/9 solved; Monte Carlo 1000/1000, mean 2.88117 V vs nominal 2.8776 V; Optimise without target disabled with "Enter the target value"; 3.3 V target → R1 = 8.2k (3.27907 V).
+- 5 Uno Blink D13 every 500.0 ms emulated (8 edges); uno-serial "Hello, NEXUS"; ESP32 Run disabled, "Source only".
+- 6 Assistant: "Why is D1 not turning on?" → I_D 9.371 mA, V_AK 1.908 V; header "Local engineering assistant (deterministic rules)", "not a language model"; Apply "Set R1 to 300 Ω" → Ctrl+Z restores 330 Ω.
+- 7 PCB: create board (3 footprints, 3 nets, 3 DRC errors), drag R1, wrong-net trace refused ("would short it to N2"), GND routed (2 segments), DRC 2 errors, undo; export: 7–9 files each EXPERIMENTAL.
+- 8 Save → reload keeps R2 2.2k (VOUT 1.623 V); unsaved 3.3k → "Recovered your unsaved work"; corrupted `nexus.*` keys: no crash; after the fix a save keeps `nexus.build.library.damaged`, the Hub shows it with Download raw copy / Delete the old copy… and moves nothing to Trash.
+- 9 Versions: save "E2E C v1", rename, restore → name back, "Before restore" kept.
+- 10 Export `voltage-divider.nexus.json` (6,602 B, schema nexus.project v3, R2 2200) → import as a separate copy with notice; invalid JSON and version 99 refused in words, nothing changed.
+- 11 Files inspected: transient CSV 5,002 lines, V(VC)(1 ms) 3.16060203 V, (5 ms) 4.96631026 V; Bode CSV 252 lines, 158.489 Hz −2.992 dB −44.88°; BOM CSV 7 lines; report Markdown 104 lines (VOUT 1.623 V, R2 737.7 µA) and HTML (6 tables); F_Cu.gbr starts `%TF.GenerationSoftware`, `%FSLAX46Y46*%`, experimental G04 note, ends `M02*`; PTH.drl `M48` with experimental note.
+- 12 Layout: 11 routes × 1280/768/390 px: no horizontal overflow, 0 console errors; Build tabs all reachable at 390/768/1024 (fixed); phone menus open/close with Escape and move focus.
+- 13 Reduced motion: 0 running animations, headline opacity 1. `--disable-webgl`: hero headline and CTAs render, static NX-01 SVG shown, no uncaught errors (three.js logs its context error first; the nav logo sphere is blank).
+- Keyboard: keyboard-only wiring (Tab to R1, Enter, Connections, selects, Connect) → "Wire added: R1.Lead 2 to R2.Lead 2.", VOUT 2.878 → 9.000 V, ⌘Z restores. Dialogs: Shortcuts from File keeps 25/25 Tabs inside and returns to File; PCB sync closes on Escape with focus outside and returns to "Sync from circuit". Toolkit: LED 9 V / 2 V / 20 mA → 350 Ω (E12 390 Ω).
+- axe-core 4 (wcag2a, wcag2aa, wcag21a, wcag21aa): 0 violations on /, /workspace, /simulate, /embedded, /projects, /learn/ohms-law, /toolkit, /components/esp32-devkitc-v4; /build: 1 (experimental label-content-name-mismatch, bench-supply readout).
+- Not verified: screen readers (VoiceOver/NVDA); Safari and Firefox; real phones; Lighthouse after the last contrast fixes.
+
 **Cycle 4 (Phases 11–13)**
 - `node --test 'lib/nexus/__tests__/*.test.ts'`: **534 tests, 534 pass, 0 fail**, 88 suites. New since Cycle 3: assistant (diagnose, explain, recommend, health, provider, suggested questions), analysis (each analysis against closed-form results, seeded repeatability, limits and the run protocol), PCB (footprints, sync, connectivity, DRC faults, edits, examples, and Gerber/Excellon exports read back by the independent reader in `pcb/parse.ts`).
 - `tsc --noEmit`: 0 errors. `next build`: **succeeds** (same static pages as Cycle 3; warnings only from builder-managed `originkit-seo.ts` tracing).
@@ -386,7 +411,7 @@ components/originkit/ui/
 - The homepage RC analyser remains a closed-form model.
 - **Diode and LED models** are Shockley fits through one datasheet point (no series resistance, breakdown or temperature); they are validated against a numerical reference, not against SPICE output.
 - **Schematic routing:** connections made on the breadboard appear in the schematic as dashed unrouted links; there is no auto-router.
-- **Canvas accessibility:** breadboard and schematic parts and wires are focusable, labelled buttons with keyboard moves; drawing a new wire still needs a pointer.
+- **Canvas accessibility:** breadboard and schematic parts and wires are focusable, labelled buttons with keyboard moves; keyboard users connect pins with the inspector's Connections form (a straight schematic wire); drawing a wire *path* still needs a pointer. **The PCB canvas has no keyboard path** (footprints are selected, moved and routed with a pointer). No skip link from the toolbar to the canvas. Not tested with screen readers.
 - Projects live only in this browser (no accounts or cloud).
 - **Assistant:** fixed rules and eight question types; it explains what the models predict, not what a bench circuit does (wiring mistakes outside the model, dead parts). No language model is connected.
 - **Advanced analysis:** parameters vary independently (no correlation between parts); sensitivity is numerical; optimisation searches one part over one series exhaustively (no multi-variable optimiser in the UI); temperatures are a lumped estimate from a user-entered θ. Analysis runs don't yet appear in the engineering report.
@@ -396,7 +421,7 @@ components/originkit/ui/
 - **Lesson facts written from memory**, not yet checked against sources: the 1N4007 rating, 74HCT V_IH, the 2N7000 V_GS(th) range, the 2N3904 hFE range, and LED V_f ranges (labelled typical).
 - **Narrow lab column:** with both side panels open at 1280–1440 px, lesson lab figures render small (about 9 px text). Collapsing the properties panel (`]`) fixes it.
 - **Small pinout labels:** on 390 px phones the ESP32 and Pico drawings have very small labels; the pin table underneath carries the same detail.
-- **Not fully checked:** reduced motion is browser-checked for CSS animations and the hero (completion pass); canvas loop pausing and the motion gate are code-reviewed only. Some DSP and comms demos (sampling, PM, ASK, BPSK) were checked by their numbers, not by eye.
+- **Not fully checked:** reduced motion and the no-WebGL fallback are browser-checked (Phase 14); canvas loop pausing and the motion gate are code-reviewed only. Without WebGL the nav logo sphere is blank and three.js logs a context error before the hero's fallback. Some DSP and comms demos (sampling, PM, ASK, BPSK) were checked by their numbers, not by eye.
 - **Lint:** the project has no ESLint configuration, so no lint step was run.
 - **Detail routes in the builder:** `capture_preview` and the builder's page list don't cover `/learn/<slug>` and `/components/<id>`.
 - **Toolkit unit switching:** changing a unit keeps the typed number (4.7 kΩ → 4.7 Ω) rather than converting the value.

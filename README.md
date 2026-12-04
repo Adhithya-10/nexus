@@ -2,7 +2,7 @@
 
 NEXUS is an electronics engineering workspace that runs entirely in the browser, organised around Learn, Build and Simulate. You can take interactive lessons, look up parts, draw a circuit on a breadboard or a schematic, solve it in DC, AC or transient, run sweeps and Monte Carlo analyses, lay out a two-layer board, and run Arduino Uno firmware on an emulated ATmega328P. Breadboard, schematic, simulation, PCB and export all read one circuit model. Projects are stored in your browser. There are no accounts and no server.
 
-This is a beta. The status labels below match what the code does today.
+This is **NEXUS v1.0.0-beta** (see [CHANGELOG.md](CHANGELOG.md) and [the release notes](docs/RELEASE-NOTES-1.0.0-beta.md)). The status labels below match what the code does today.
 
 For a task-by-task walkthrough, see [docs/USER-GUIDE.md](docs/USER-GUIDE.md). The external numerical and Gerber checks are recorded in [docs/VALIDATION.md](docs/VALIDATION.md).
 
@@ -158,6 +158,7 @@ cd <nexus> && node tools/validation/gerber-compare.ts /tmp/gp/node_modules
   - or Build → File → Export → Project (NEXUS JSON).
 - To restore a project, use Import in the Project Hub or in Build.
 - Saved versions exist only in the browser that made them.
+- Stored data NEXUS can't read (corrupt, the wrong shape, or written by a newer version) is never overwritten silently: before anything new is saved over it, the old bytes are kept under the same key plus `.damaged`. The Project Hub lists them with **Download raw copy**.
 
 ## Known limitations
 
@@ -194,7 +195,36 @@ This list is condensed from NEXUS.md and corrected where the code has moved on.
   - ESP32 and Pico pinout labels are small on 390 px phones.
 - **Toolkit:** changing a unit keeps the typed number (4.7 kΩ becomes 4.7 Ω) instead of converting it.
 - The homepage RC analyser is a closed-form model. The homepage series-loop preview models LEDs as fixed voltage drops.
-- Reduced motion is browser-checked for CSS animations only. Canvas-loop pausing has been code-reviewed only.
+- Reduced motion is browser-checked (CSS animations stop, the hero headline stays visible) and the homepage works without WebGL (a static NX-01 drawing replaces the 3D chip). Canvas-loop pausing has been code-reviewed only. Without WebGL the nav logo's glass sphere is blank and three.js logs its context error before the fallback takes over.
+- **Accessibility (beta, not a compliance claim):** an automated axe-core scan (WCAG 2.1 A/AA rules) of nine key pages reports no violations except one on Build (axe's experimental label-in-name rule: the bench supply's drawn readout "5.000 V CV · DC SUPPLY" is not in the part's name; the numbers are in the Results tab as text), and Build, PCB dialogs and Embedded were walked by keyboard. Remaining gaps:
+  - **PCB canvas:** footprints can't be selected, moved or routed by keyboard; use a pointer. Board-level actions (create, sync, DRC, export) are keyboard reachable.
+  - Drawing a wire *path* on the breadboard or schematic needs a pointer; keyboard users connect pins with the inspector's **Connections** form instead.
+  - Plots (Bode, scope, analyser) are drawings; their numbers are given as text (markers, measurement tables, CSV), not as an accessible chart.
+  - Reaching the canvas from the top of Build takes many Tab stops (no skip link yet).
+  - Not tested with real screen readers (VoiceOver, NVDA) or by users with disabilities.
+
+## Deployment
+
+NEXUS is a Next.js 16 app with no server-side state, environment variables, database or API keys.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build          # 46 static pages + the builder's dynamic preview routes
+pnpm start -p 3000  # or any Node.js host that runs `next start`
+```
+
+- Any host that runs Next.js (Node 20+) works, including Vercel. Pages are prerendered; the Simulate solver worker and the Advanced analysis worker are emitted as their own chunks and need no configuration.
+- All user data stays in each visitor's browser (`localStorage`); nothing needs backing up on the server. Tell users to export projects as files (see Data and privacy).
+- The `/originkit-canvas/*` routes and the Annotate overlay belong to the OriginKit builder's preview; they are not linked from the site.
+- **v1.0.0-beta is not deployed.** It is tagged locally (`v1.0.0-beta`); publishing is a separate decision.
+
+## Licensing
+
+- NEXUS has no licence file yet: choose one before publishing the source.
+- Runtime dependencies are all MIT: Next.js, React, three.js, motion, CodeMirror 6 (`@codemirror/*`, `@lezer/highlight`), avr8js, cannon-es, modern-screenshot.
+- `agentation` (PolyForm Shield 1.0.0) is installed by the OriginKit builder for its preview's Annotate mode (`app/originkit-annotate.tsx`, builder-managed). It is not part of NEXUS's own features; check its terms, or have the builder leave it out, before a public deployment.
+- **PCB footprints:** pad positions, sizes and drills in `lib/nexus/pcb/footprints.ts` were copied from the KiCad official footprint library, which is licensed CC-BY-SA 4.0 (with an exception for designs that use the footprints). Redistributing that data needs attribution to the KiCad libraries and, for the footprint data itself, the same licence. Boards and Gerbers you make are covered by KiCad's exception.
+- External validation tools (`tools/validation/`, not shipped): ngspice through EEcircuit-engine (ngspice is BSD-licensed; EEcircuit-engine MIT) and tracespace's gerber-parser/plotter (MIT).
 
 ## Files managed by the OriginKit builder
 

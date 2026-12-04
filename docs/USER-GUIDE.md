@@ -34,7 +34,7 @@ These controls work on every workspace page:
    - applications and a worked example;
    - a knowledge check (quiz).
 3. Progress is tracked as parts reached and best quiz score. A lesson completes by itself when you have reached every part and scored at least 80 % on the quiz. You can also press **Mark lesson complete**.
-4. Each lesson's side panel links to **Open the circuit assistant in Build**.
+4. Each lesson's side panel (Practise) opens a matching example in Build, for example Ohm's law → the LED and series resistor, Capacitors → RC charging, Transistors → the NPN LED switch (Logic gates has none: its circuits are in Simulate's Digital mode). From Build, File → **AC sweep in Simulate** or **Transient in Simulate** continues with your own circuit ("My Build circuit"). The panel also links to the circuit assistant.
 
 ## 3. Build the LED circuit on the breadboard
 
@@ -224,7 +224,7 @@ In Build, press **?** or choose File → **Keyboard shortcuts** to see the list.
 | 1 2 3 4 5 6 | Breadboard · Schematic · Netlist · Results · Assistant · PCB |
 | ? | Show the shortcuts list |
 
-The shortcuts dialog lists only 1–4; keys 5 and 6 also work.
+The shortcuts dialog lists all six tab keys.
 
 **On a focused part or wire** (keyboard access to the canvas)
 
@@ -236,6 +236,14 @@ The shortcuts dialog lists only 1–4; keys 5 and 6 also work.
 | ⇧ + Arrow keys | Move 5 steps |
 | R | Rotate 90° |
 | Delete / Backspace | Delete it |
+
+**Wiring without a mouse.** Select a part (Tab to it, then Enter), open **Connections** in the properties panel, choose one of its pins under **Connect pin** and another part's pin under **To**, then press **Connect with a wire**. The wire is an ordinary one: it appears straight in the schematic, joins the two nets, is announced ("Wire added: R1.Lead 2 to R2.Lead 1."), and Undo removes it. The same section lists each pin and the net it is on.
+
+**Dialogs and menus.** Focus moves into a dialog when it opens, Tab stays inside it, Escape closes it, and focus returns to the button that opened it. Menus open with Enter, move with the arrow keys, and Escape returns to the menu button.
+
+**Code editor (Embedded).** Tab indents. To leave the editor with the keyboard, press Escape, then Tab.
+
+**PCB canvas.** Footprints are selected, moved and routed with a pointer; there is no keyboard path on the board yet (see Known limitations).
 
 **PCB tab:** S (select), T (route), V (via), X (switch layer, or add a via while routing), R (rotate), F (fit), Enter (finish a trace), Esc (cancel), Delete, and ⌘Z / ⇧⌘Z.
 
@@ -269,6 +277,14 @@ NEXUS never shows numbers for a circuit that has changed since they were compute
 **A project link opens the wrong circuit**
 
 If `/build?project=<id>` names a project that was deleted or moved to Trash, Build says so and shows your last circuit. Restore the project from Trash in the Project Hub first.
+
+**"Build's saved-projects store was unreadable" in the Project Hub**
+
+A stored item could not be read (for example after a browser extension or a manual edit damaged it). NEXUS never overwrites such data silently: when something new is saved over it, the old bytes are first kept under the same key with `.damaged` added. The Project Hub lists it under "stored items could not be read" with **Download raw copy** and **Delete the old copy…**. Projects already in the Hub are not moved to Trash because of it; they are written back to Build's Open… list. If Build's recovery copy is unreadable, Build says so when it opens.
+
+**A link opens the example gallery instead of an example**
+
+`/build?example=<id>` with an id NEXUS doesn't know shows a warning and your last circuit. File → Examples lists the real ones. After an example opens, the address loses `?example=`, so a reload shows what you were working on rather than a fresh example.
 
 **A file can't be imported**
 
