@@ -15,6 +15,7 @@ import { endKey, type CircuitDoc, type End, type Part } from "@/lib/nexus/circui
 import { ratsnest, schPinPos } from "@/lib/nexus/circuit/nets";
 import { defaultParams, paramOf, specOf } from "@/lib/nexus/circuit/parts";
 import { formatSI } from "@/lib/nexus/units";
+import { FOCUS_RING, neighbour, partKey, partLabel, wireKey, wireLabel, type ItemContext, type ItemKeyResult } from "./a11y";
 import { schematicDecor, voltageTags } from "./schematic-svg";
 import { ledColour, partBounds, partTransform, symbolShapes, symbolTexts, valueLabel, type Shape } from "./symbols";
 import { EMPTY_SEL, PART_DRAG_MIME, type Selection, type ViewProps } from "./types";
@@ -162,6 +163,15 @@ export default function SchematicView(props: ViewProps) {
   const pinch = useRef<{ d: number; mx: number; my: number } | null>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
+
+  // Keyboard focus on parts and wires (see a11y.ts). Items are focused by Tab only: a click keeps focusing the canvas.
+  const [focused, setFocused] = useState<{ kind: "part" | "wire"; id: string } | null>(null);
+  const itemEls = useRef(new Map<string, SVGGElement>());
+  const pendingFocus = useRef<string | null>(null);
+  const itemRef = (key: string) => (el: SVGGElement | null) => {
+    if (el) itemEls.current.set(key, el);
+    else itemEls.current.delete(key);
+  };
 
   // Cancel an in-progress wire when the tool changes away from "wire".
   useEffect(() => {
@@ -712,6 +722,60 @@ export default function SchematicView(props: ViewProps) {
 
   const wireNet = useMemo(() => new Map(decor.wires.map((w) => [w.id, netKey(w.a)])), [decor, netKey]);
 
+  // ---------- Keyboard access to parts and wires ----------
+
+  // After a keyboard delete, focus moves to the neighbouring item (or the canvas) once the new document renders.
+  useEffect(() => {
+    const k = pendingFocus.current;
+    if (!k) return;
+    pendingFocus.current = null;
+    const el = k === "svg" ? null : itemEls.current.get(k);
+    (el ?? svgRef.current)?.focus({ preventScroll: true });
+  }, [doc]);
+
+  // Keep the focused item on screen (Tab onto an item outside the view, or arrows moving it out).
+  useEffect(() => {
+    if (!focused) return;
+    let b: [number, number, number, number] | null = null;
+    if (focused.kind === "part") {
+      const p = doc.parts.find((x) => x.id === focused.id);
+      if (p) b = partBounds(p);
+    } else {
+      const w = decor.wires.find((x) => x.id === focused.id);
+      if (w?.path.length) {
+        const xs = w.path.map((q) => q[0]);
+        const ys = w.path.map((q) => q[1]);
+        b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      }
+    }
+    const el = svgRef.current;
+    if (!b || !el) return;
+    const r = el.getBoundingClientRect();
+    const v = vpRef.current;
+    const m = 24;
+    const [x0, y0, x1, y1] = [b[0] * v.s + v.tx, b[1] * v.s + v.ty, b[2] * v.s + v.tx, b[3] * v.s + v.ty];
+    if (x0 >= m && y0 >= m && x1 <= r.width - m && y1 <= r.height - m) return;
+    const cx = (b[0] + b[2]) / 2;
+    const cy = (b[1] + b[3]) / 2;
+    setVp({ ...v, tx: r.width / 2 - cx * v.s, ty: r.height / 2 - cy * v.s });
+  }, [focused, doc, decor]);
+
+  const itemKey = (e: React.KeyboardEvent<SVGGElement>, kind: "part" | "wire", id: string) => {
+    if (props.tool.kind !== "select" || dragRef.current) return;
+    const ctx: ItemContext = { view: "sch", doc: props.doc, selection: props.selection, commit: props.commit, select: props.select, notify: props.notify };
+    const r: ItemKeyResult = kind === "part" ? partKey(e, id, ctx) : wireKey(e, id, ctx);
+    if (!r.deleted) return;
+    const next =
+      kind === "part"
+        ? neighbour(props.doc.parts.map((p) => p.id), id, new Set(r.deleted.parts))
+        : neighbour(decor.wires.map((w) => w.id), id, new Set(r.deleted.links));
+    pendingFocus.current = next ? `${kind === "part" ? "p" : "w"}:${next}` : "svg";
+  };
+  const itemFocus = (kind: "part" | "wire", id: string) => () => setFocused({ kind, id });
+  const itemBlur = () => setFocused(null);
+  // A click must not move focus off the canvas onto the item (pointer behaviour and Space-to-pan stay as they were).
+  const keepCanvasFocus = (e: React.MouseEvent) => e.preventDefault();
+
   const resById = useMemo(() => new Map((result?.parts ?? []).map((r) => [r.id, r])), [result]);
   const tags = useMemo(() => (result && overlays.voltages ? voltageTags(displayDoc, result, decor.wires) : []), [result, overlays.voltages, displayDoc, decor]);
 
@@ -792,7 +856,7 @@ export default function SchematicView(props: ViewProps) {
       <svg
         ref={svgRef}
         role="application"
-        aria-label={`Schematic editor: ${doc.parts.length} parts, ${decor.wires.length} wires. Use the toolbar tools; Escape cancels.`}
+        aria-label={`Schematic editor: ${doc.parts.length} parts, ${decor.wires.length} wires. Tab to a part or wire; Enter selects, arrow keys move (Shift: 5 steps), R rotates, Delete removes. Escape cancels.`}
         aria-roledescription="schematic canvas"
         tabIndex={0}
         className="block h-full w-full touch-none select-none outline-none focus-visible:outline-none"
@@ -859,12 +923,80 @@ export default function SchematicView(props: ViewProps) {
           {displayDoc.parts.map((p) => {
             const r = resById.get(p.id);
             const emit = p.kind === "led" && r?.brightness !== undefined && r.brightness > 0.02 ? ledColour(p) : undefined;
+            const selected = selParts.has(p.id);
             return (
-              <g key={p.id} style={emit ? { filter: `drop-shadow(0 0 ${2 + 5 * Math.min(1, r!.brightness!)}px ${ledColour(p)})` } : undefined}>
-                <PartGlyph part={p} selected={selParts.has(p.id)} emit={emit} />
+              <g
+                key={p.id}
+                ref={itemRef(`p:${p.id}`)}
+                data-part={p.id}
+                role="button"
+                tabIndex={0}
+                aria-label={partLabel(p)}
+                aria-pressed={selected}
+                onFocus={itemFocus("part", p.id)}
+                onBlur={itemBlur}
+                onKeyDown={(e) => itemKey(e, "part", p.id)}
+                onMouseDown={keepCanvasFocus}
+                style={{ outline: "none", ...(emit ? { filter: `drop-shadow(0 0 ${2 + 5 * Math.min(1, r!.brightness!)}px ${ledColour(p)})` } : {}) }}
+              >
+                <PartGlyph part={p} selected={selected} emit={emit} />
               </g>
             );
           })}
+
+          {/* Wires as keyboard targets (after the parts, so Tab visits parts first). Drawn above, so no pointer events here. */}
+          <g pointerEvents="none">
+            {decor.wires.map((w) => {
+              const pts = w.path.map((q) => q.join(",")).join(" ");
+              const isFocused = focused?.kind === "wire" && focused.id === w.id;
+              return (
+                <g
+                  key={w.id}
+                  ref={itemRef(`w:${w.id}`)}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={wireLabel(displayDoc, netlist, w)}
+                  aria-pressed={selLinks.has(w.id)}
+                  onFocus={itemFocus("wire", w.id)}
+                  onBlur={itemBlur}
+                  onKeyDown={(e) => itemKey(e, "wire", w.id)}
+                  style={{ outline: "none" }}
+                >
+                  <polyline points={pts} fill="none" stroke="transparent" strokeWidth={SW} vectorEffect="non-scaling-stroke" />
+                  {isFocused && (
+                    <>
+                      <polyline points={pts} fill="none" stroke={FOCUS_RING} strokeOpacity={0.3} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                      <polyline points={pts} fill="none" stroke={FOCUS_RING} strokeWidth={2} strokeDasharray="5 3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                    </>
+                  )}
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Keyboard focus ring on the focused part. */}
+          {focused?.kind === "part" &&
+            (() => {
+              const p = displayDoc.parts.find((x) => x.id === focused.id);
+              if (!p) return null;
+              const [x0, y0, x1, y1] = partBounds(p);
+              const pad = 0.7;
+              return (
+                <rect
+                  x={x0 - pad}
+                  y={y0 - pad}
+                  width={x1 - x0 + 2 * pad}
+                  height={y1 - y0 + 2 * pad}
+                  rx={0.5}
+                  fill="none"
+                  stroke={FOCUS_RING}
+                  strokeWidth={2}
+                  strokeDasharray="5 3"
+                  vectorEffect="non-scaling-stroke"
+                  pointerEvents="none"
+                />
+              );
+            })()}
 
           {/* Pin markers: unconnected (open ring), highlighted net (cyan dot) */}
           {displayDoc.parts.flatMap((p) =>

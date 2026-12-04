@@ -68,6 +68,31 @@ function Gallery({ ed, onBlank }: { ed: EditorState; onBlank: () => void }) {
   );
 }
 
+// ---------- Before hydration ----------
+
+// The server and the first client render know nothing of the autosaved project (it lives in localStorage and is read
+// in use-editor's mount effect), so until then the editor shows a neutral loading state instead of an empty
+// "Untitled circuit": no board, no example gallery, and the circuit name and saved dot are kept hidden (as a skeleton).
+// The output is the same on the server and on the client's first render, so hydration matches.
+
+const LOADING_CSS = `
+.nx-build[data-loading] div:has(> input[aria-label="Circuit name"]) { border-radius: var(--radius-sm); background: rgba(242,245,250,0.05); }
+.nx-build[data-loading] div:has(> input[aria-label="Circuit name"]) > * { visibility: hidden; }
+`;
+
+function LoadingCanvas() {
+  return (
+    <div className="absolute inset-0 grid place-items-center" style={{ backgroundImage: "radial-gradient(rgba(159,179,200,0.16) 1px, transparent 1px)", backgroundSize: "14px 14px" }}>
+      <div role="status" className="flex flex-col items-center gap-3">
+        <span aria-hidden="true" className="block h-[3px] w-28 overflow-hidden rounded-full bg-[rgba(242,245,250,0.06)]">
+          <span className="block h-full w-1/3 animate-pulse rounded-full bg-[var(--accent)]/60" />
+        </span>
+        <span className="font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">Loading circuit…</span>
+      </div>
+    </div>
+  );
+}
+
 // ---------- Status bar ----------
 
 function StatusBar({ ed, onPalette, onProps }: { ed: EditorState; onPalette: () => void; onProps: () => void }) {
@@ -83,7 +108,8 @@ function StatusBar({ ed, onPalette, onProps }: { ed: EditorState; onPalette: () 
   const hovered = ed.hoverNet ? ed.netlist.nets.find((x) => x.key === ed.hoverNet) : null;
   const rats = ed.tab === "sch" ? ed.ratsSch : ed.tab === "bb" ? ed.ratsBb : 0;
   let solver: { text: string; tone: string };
-  if (ed.solving) solver = { text: "Solving…", tone: "text-[var(--muted)]" };
+  if (!ed.hydrated) solver = { text: "Loading…", tone: "text-[var(--muted)]" };
+  else if (ed.solving) solver = { text: "Solving…", tone: "text-[var(--muted)]" };
   else if (ed.stale) solver = { text: "Results out of date", tone: "text-[var(--gold)]" };
   else if (ed.failed) solver = { text: `No solution · ${ed.failed.diagnostics[0]?.code ?? "error"}`, tone: "text-[#ff9aa2]" };
   else if (ed.fresh) solver = { text: `Solved · ${ed.fresh.stats.unknowns} unknowns · ${ed.fresh.stats.method} · ${ed.fresh.stats.iterations} it`, tone: "text-[var(--accent)]" };
@@ -336,8 +362,9 @@ export default function BuildEditor() {
   const showGallery = ed.hydrated && ed.empty && !blank && (ed.tab === "bb" || ed.tab === "sch");
 
   return (
-    <AppShell section="build" noInspector collapseNav crumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Build", href: "/build" }, { label: ed.meta.name }]}>
-      <div className="nx-build flex h-full min-h-0 flex-col" data-mode={ed.prefs.mode}>
+    <AppShell section="build" noInspector collapseNav crumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Build", href: "/build" }, ...(ed.hydrated ? [{ label: ed.meta.name }] : [])]}>
+      <div className="nx-build flex h-full min-h-0 flex-col" data-mode={ed.prefs.mode} data-loading={ed.hydrated ? undefined : ""}>
+        {!ed.hydrated && <style>{LOADING_CSS}</style>}
         <Toolbar ed={ed} file={file} />
         <div className="relative flex min-h-0 flex-1">
           {/* Palette */}
@@ -346,20 +373,21 @@ export default function BuildEditor() {
           </aside>
 
           {/* Centre */}
-          <section id="nx-build-view" role="tabpanel" aria-labelledby={`tab-${ed.tab}`} className="relative min-w-0 flex-1 overflow-hidden bg-[#03060c]">
-            {ed.tab === "bb" && <BreadboardView key="bb" {...viewProps} handleRef={ed.bbRef} />}
-            {ed.tab === "sch" && <SchematicView key="sch" {...viewProps} handleRef={ed.schRef} />}
-            {ed.tab === "netlist" && (
+          <section id="nx-build-view" role="tabpanel" aria-labelledby={`tab-${ed.tab}`} aria-busy={ed.hydrated ? undefined : true} className="relative min-w-0 flex-1 overflow-hidden bg-[#03060c]">
+            {!ed.hydrated && <LoadingCanvas />}
+            {ed.hydrated && ed.tab === "bb" && <BreadboardView key="bb" {...viewProps} handleRef={ed.bbRef} />}
+            {ed.hydrated && ed.tab === "sch" && <SchematicView key="sch" {...viewProps} handleRef={ed.schRef} />}
+            {ed.hydrated && ed.tab === "netlist" && (
               <div className="h-full overflow-y-auto">
                 <NetlistPanel ed={ed} />
               </div>
             )}
-            {ed.tab === "results" && (
+            {ed.hydrated && ed.tab === "results" && (
               <div className="h-full overflow-y-auto">
                 <ResultsPanel ed={ed} />
               </div>
             )}
-            {(ed.tab === "bb" || ed.tab === "sch") && !showGallery && (
+            {ed.hydrated && (ed.tab === "bb" || ed.tab === "sch") && !showGallery && (
               <div role="group" aria-label="Zoom" className="absolute right-3 top-3 z-10 flex items-center gap-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[#03060c]/85 p-0.5 backdrop-blur">
                 <TB label="Zoom out" kbd="−" onClick={() => ed.handle()?.zoom(1 / 1.25)}>
                   <IZoomOut />
@@ -373,7 +401,7 @@ export default function BuildEditor() {
               </div>
             )}
             {showGallery && <Gallery ed={ed} onBlank={() => setBlank(true)} />}
-            {ed.tool.kind === "place" && (ed.tab === "bb" || ed.tab === "sch") && (
+            {ed.hydrated && ed.tool.kind === "place" && (ed.tab === "bb" || ed.tab === "sch") && (
               <div className="pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full border border-[var(--accent)]/40 bg-[#03060c]/90 px-3 py-1 text-[12px] text-[var(--fg)]">
                 Click the canvas to place · Esc to cancel
               </div>
@@ -411,7 +439,7 @@ export default function BuildEditor() {
 
           {/* Properties */}
           <aside aria-label="Properties" className="hidden w-[288px] shrink-0 overflow-y-auto overscroll-contain border-l border-[var(--border)] bg-[rgba(12,18,32,0.55)] min-[1180px]:block">
-            <Inspector ed={ed} />
+            {ed.hydrated && <Inspector ed={ed} />}
           </aside>
 
           {/* Phone/tablet: palette drawer */}

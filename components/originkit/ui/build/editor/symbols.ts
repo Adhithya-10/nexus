@@ -138,6 +138,36 @@ export function symbolShapes(p: Part): Shape[] {
         L(2, 1.8, 2, 3),
         arrowHead(1.75, 1.68, 2.5, 1.2, 0.6, 0.3),
       ];
+    case "pnp":
+      // Emitter at the top (toward the positive supply), arrow on the emitter pointing IN to the base.
+      return [
+        C(0.6, 0, 2.3),
+        L(-3, 0, -0.5, 0),
+        L(-0.5, -1.3, -0.5, 1.3),
+        L(-0.5, -0.6, 2, -1.8),
+        L(2, -1.8, 2, -3),
+        L(-0.5, 0.6, 2, 1.8),
+        L(2, 1.8, 2, 3),
+        arrowHead(0.45, -1.06, -2.5, 1.2, 0.6, 0.3),
+      ];
+    case "pmos":
+      // Source at the top; the body arrow points OUT of the channel (P-channel).
+      return [
+        C(0.6, 0, 2.3),
+        L(-3, 0, -0.8, 0),
+        L(-0.8, -1.3, -0.8, 1.3),
+        L(-0.3, -1.5, -0.3, -0.8),
+        L(-0.3, -0.35, -0.3, 0.35),
+        L(-0.3, 0.8, -0.3, 1.5),
+        L(-0.3, -1.15, 2, -1.15),
+        L(2, -1.15, 2, -3),
+        L(-0.3, 1.15, 2, 1.15),
+        L(2, 1.15, 2, 3),
+        L(-0.3, 0, 0.4, 0),
+        L(0.95, 0, 2, 0),
+        L(2, 0, 2, -1.15),
+        arrowHead(0.95, 0, 1, 0, 0.6, 0.3),
+      ];
     case "nmos":
       return [
         C(0.6, 0, 2.3),
@@ -247,8 +277,12 @@ export function valueLabel(p: Part): string {
       return paramOf(p, "closed") === true ? "closed" : "open";
     case "npn":
       return "2N3904";
+    case "pnp":
+      return "2N3906";
     case "nmos":
       return "2N7000";
+    case "pmos":
+      return "PMOS";
     case "ne555":
       return "NE555";
     case "74hc00":

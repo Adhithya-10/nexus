@@ -21,6 +21,7 @@ import { ratsnest } from "@/lib/nexus/circuit/nets";
 import { paramOf, specOf } from "@/lib/nexus/circuit/parts";
 import { formatSI } from "@/lib/nexus/units";
 
+import { FOCUS_RING, neighbour, partKey, wireKey, wireLabel, type ItemContext } from "./a11y";
 import { BbDefs, PartArt } from "./bb-art";
 import { accessibleName, BB_COLOURS, BOARD_BOX, endPos, localBox, pinAt, unionBox, valueLabel, worldBox, type Box } from "./bb-geometry";
 import { EMPTY_SEL, PART_DRAG_MIME, type SolvedResult, type ViewProps } from "./types";
@@ -761,6 +762,71 @@ export default function BreadboardView(props: ViewProps) {
   const selParts = useMemo(() => new Set(selection.parts), [selection.parts]);
   const selLinks = useMemo(() => new Set(selection.links), [selection.links]);
 
+  // ---------- Keyboard access to parts and jumpers (a11y.ts) ----------
+  // Items are focused by Tab only (a click keeps focusing the canvas, so pointer behaviour and Space-to-pan are as before).
+
+  const [focused, setFocused] = useState<{ kind: "part" | "wire"; id: string } | null>(null);
+  const itemEls = useRef(new Map<string, SVGGElement>());
+  const pendingFocus = useRef<string | null>(null);
+  const wiresRef = useRef(wires);
+  wiresRef.current = wires;
+
+  const items: ItemHandlers = useMemo(
+    () => ({
+      ref: (key: string) => (el: SVGGElement | null) => {
+        if (el) itemEls.current.set(key, el);
+        else itemEls.current.delete(key);
+      },
+      focus: (kind: "part" | "wire", id: string) => setFocused({ kind, id }),
+      blur: () => setFocused(null),
+      keepCanvasFocus: (e: React.MouseEvent) => e.preventDefault(),
+      key: (e: React.KeyboardEvent<SVGGElement>, kind: "part" | "wire", id: string) => {
+        const p = propsRef.current;
+        if (p.tool.kind !== "select" || dragRef.current || wiringRef.current) return;
+        const ctx: ItemContext = { view: "bb", doc: p.doc, selection: p.selection, commit: p.commit, select: p.select, notify: p.notify };
+        const r = kind === "part" ? partKey(e, id, ctx) : wireKey(e, id, ctx);
+        if (!r.deleted) return;
+        const drawn = (prefix: string, ids: string[]) => ids.filter((x) => itemEls.current.has(`${prefix}:${x}`));
+        const next =
+          kind === "part"
+            ? neighbour(drawn("p", p.doc.parts.map((x) => x.id)), id, new Set(r.deleted.parts))
+            : neighbour(drawn("w", wiresRef.current.map((w) => w.l.id)), id, new Set(r.deleted.links));
+        pendingFocus.current = next ? `${kind === "part" ? "p" : "w"}:${next}` : "svg";
+      },
+    }),
+    [],
+  );
+
+  // After a keyboard delete, focus moves to the neighbouring item (or the canvas) once the new document renders.
+  useEffect(() => {
+    const key = pendingFocus.current;
+    if (!key) return;
+    pendingFocus.current = null;
+    const el = key === "svg" ? null : itemEls.current.get(key);
+    (el ?? svgRef.current)?.focus({ preventScroll: true });
+  }, [doc]);
+
+  // Keep the focused item on screen (Tab onto an item outside the view, or arrows moving it out).
+  useEffect(() => {
+    if (!focused) return;
+    let b: Box | null = null;
+    if (focused.kind === "part") {
+      const part = doc.parts.find((x) => x.id === focused.id);
+      const at = part && placementOf(part);
+      if (part && at) b = worldBox(part.kind, at);
+    } else {
+      const w = wires.find((x) => x.l.id === focused.id);
+      if (w) b = [Math.min(w.a[0], w.b[0]), Math.min(w.a[1], w.b[1]), Math.max(w.a[0], w.b[0]), Math.max(w.a[1], w.b[1])];
+    }
+    const [sw, sh] = sizeRef.current;
+    if (!b || !sw || !sh) return;
+    const v = viewRef.current;
+    const m = 24;
+    const [x0, y0, x1, y1] = [b[0] * v.k + v.x, b[1] * v.k + v.y, b[2] * v.k + v.x, b[3] * v.k + v.y];
+    if (x0 >= m && y0 >= m && x1 <= sw - m && y1 <= sh - m) return;
+    setView({ ...v, x: sw / 2 - ((b[0] + b[2]) / 2) * v.k, y: sh / 2 - ((b[1] + b[3]) / 2) * v.k });
+  }, [focused, doc, wires, placementOf]);
+
   // Pins on the highlighted net (rings).
   const netPins = useMemo(() => {
     if (!highlightKey) return [] as Array<[number, number]>;
@@ -894,6 +960,8 @@ export default function BreadboardView(props: ViewProps) {
             doc={doc}
             placementOf={placementOf}
             selParts={selParts}
+            focusId={focused?.kind === "part" ? focused.id : null}
+            items={items}
             dragging={drag?.moved ? drag.ids : null}
             result={result}
             resultById={resultById}
@@ -915,8 +983,23 @@ export default function BreadboardView(props: ViewProps) {
               const sel = selLinks.has(l.id);
               const inNet = highlightKey !== null && netOfEnd(l.a) === highlightKey;
               const colour = l.bb?.colour ?? "#f5c542";
+              const isFocused = focused?.kind === "wire" && focused.id === l.id;
               return (
-                <g key={l.id} data-link={l.id} style={{ cursor: tool.kind === "select" ? "pointer" : undefined }}>
+                <g
+                  key={l.id}
+                  data-link={l.id}
+                  ref={items.ref(`w:${l.id}`)}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={wireLabel(doc, netlist, l, "Jumper")}
+                  aria-pressed={sel}
+                  onFocus={() => items.focus("wire", l.id)}
+                  onBlur={items.blur}
+                  onKeyDown={(e) => items.key(e, "wire", l.id)}
+                  onMouseDown={items.keepCanvasFocus}
+                  style={{ cursor: tool.kind === "select" ? "pointer" : undefined, outline: "none" }}
+                >
+                  {isFocused && <path d={d} fill="none" stroke={FOCUS_RING} strokeOpacity={0.35} strokeWidth={0.95} strokeLinecap="round" pointerEvents="none" />}
                   <path d={d} fill="none" stroke="transparent" strokeWidth={0.8} />
                   {(sel || inNet) && <path d={d} fill="none" stroke={BB_COLOURS.accent} strokeOpacity={sel ? 0.9 : 0.55} strokeWidth={0.62} strokeLinecap="round" />}
                   <path d={d} fill="none" stroke="#000" strokeOpacity={0.45} strokeWidth={0.36} strokeLinecap="round" transform="translate(0.1 0.16)" />
@@ -924,6 +1007,7 @@ export default function BreadboardView(props: ViewProps) {
                   <path d={d} fill="none" stroke="#fff" strokeOpacity={0.22} strokeWidth={0.08} strokeLinecap="round" transform="translate(-0.04 -0.06)" />
                   <circle cx={a[0]} cy={a[1]} r={0.16} fill="url(#nxbb-metal)" />
                   <circle cx={b[0]} cy={b[1]} r={0.16} fill="url(#nxbb-metal)" />
+                  {isFocused && <path d={d} fill="none" stroke={FOCUS_RING} strokeWidth={0.08} strokeDasharray="0.3 0.18" strokeLinecap="round" pointerEvents="none" />}
                   <title>{`Jumper ${a && l.a.t === "hole" ? l.a.hole : "post"} → ${l.b.t === "hole" ? l.b.hole : "post"}`}</title>
                 </g>
               );
@@ -1013,10 +1097,20 @@ export default function BreadboardView(props: ViewProps) {
 
 // ---------- Parts layer ----------
 
+type ItemHandlers = {
+  ref(key: string): (el: SVGGElement | null) => void;
+  focus(kind: "part" | "wire", id: string): void;
+  blur(): void;
+  keepCanvasFocus(e: React.MouseEvent): void;
+  key(e: React.KeyboardEvent<SVGGElement>, kind: "part" | "wire", id: string): void;
+};
+
 type PartsLayerProps = {
   doc: CircuitDoc;
   placementOf: (p: Part) => BbPlacement | undefined;
   selParts: ReadonlySet<string>;
+  focusId: string | null;
+  items: ItemHandlers;
   dragging: ReadonlyArray<string> | null;
   result: SolvedResult | null;
   resultById: ReadonlyMap<string, SolvedResult["parts"][number]>;
@@ -1026,7 +1120,7 @@ type PartsLayerProps = {
 };
 
 /** Draw order: board parts, then off-board blocks; the dragged ones last so they float above. */
-const PartsLayer = memo(function PartsLayer({ doc, placementOf, selParts, dragging, resultById, overlays, reducedMotion, showValues }: PartsLayerProps) {
+const PartsLayer = memo(function PartsLayer({ doc, placementOf, selParts, focusId, items, dragging, resultById, overlays, reducedMotion, showValues }: PartsLayerProps) {
   const drawn = doc.parts
     .map((p) => ({ p, at: placementOf(p), spec: specOf(p.kind) }))
     .filter((x): x is { p: Part; at: BbPlacement; spec: NonNullable<ReturnType<typeof specOf>> } => !!x.at && !!x.spec && x.spec.bb !== "none" && !(x.p.kind === "ground" && !x.p.bb));
@@ -1061,16 +1155,25 @@ const PartsLayer = memo(function PartsLayer({ doc, placementOf, selParts, draggi
             <g
               data-part={p.id}
               className="nxbb-part"
+              ref={items.ref(`p:${p.id}`)}
               role="button"
+              tabIndex={0}
               aria-label={accessibleName(p)}
               aria-pressed={selected}
+              onFocus={() => items.focus("part", p.id)}
+              onBlur={items.blur}
+              onKeyDown={(e) => items.key(e, "part", p.id)}
+              onMouseDown={items.keepCanvasFocus}
               transform={`translate(${at.x} ${at.y}) rotate(${at.rot})`}
-              style={{ cursor: "grab", opacity: lift ? 0.92 : 1, filter: lift ? "drop-shadow(0 6px 6px rgba(0,0,0,0.6))" : undefined }}
+              style={{ cursor: "grab", outline: "none", opacity: lift ? 0.92 : 1, filter: lift ? "drop-shadow(0 6px 6px rgba(0,0,0,0.6))" : undefined }}
             >
               <rect className="nxbb-hit" x={box[0] - 0.15} y={box[1] - 0.15} width={box[2] - box[0] + 0.3} height={box[3] - box[1] + 0.3} rx={0.3} fill="transparent" stroke="transparent" strokeWidth={0.06} />
               <PartArt part={p} brightness={r?.brightness} current={p.kind === "vsource" ? r?.i : undefined} />
               {selected && (
                 <rect x={box[0] - 0.25} y={box[1] - 0.25} width={box[2] - box[0] + 0.5} height={box[3] - box[1] + 0.5} rx={0.35} fill="rgba(34,211,238,0.06)" stroke={BB_COLOURS.accent} strokeWidth={0.08} pointerEvents="none" />
+              )}
+              {focusId === p.id && (
+                <rect x={box[0] - 0.45} y={box[1] - 0.45} width={box[2] - box[0] + 0.9} height={box[3] - box[1] + 0.9} rx={0.45} fill="none" stroke={FOCUS_RING} strokeWidth={0.1} strokeDasharray="0.35 0.2" pointerEvents="none" />
               )}
               {flow && (
                 <g transform={`translate(${flow.x} ${flow.y}) scale(${flow.dir} 1)`} pointerEvents="none">

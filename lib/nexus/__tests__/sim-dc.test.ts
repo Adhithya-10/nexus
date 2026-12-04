@@ -345,7 +345,7 @@ describe("diagnostics", () => {
   });
 
   test("unsupported parts block simulation explicitly", () => {
-    const c = circuit().add("V1", "vsource").add("R1", "resistor").add("Q1", "npn").w("V1.pos", "R1.1").w("R1.2", "Q1.collector").w("Q1.emitter", "V1.neg").gnd("V1.neg");
+    const c = circuit().add("V1", "vsource").add("R1", "resistor").add("Q1", "ne555").w("V1.pos", "R1.1").w("R1.2", "Q1.3").w("Q1.1", "V1.neg").gnd("V1.neg");
     const r = solveDc(c.doc);
     assert.equal(r.ok, false);
     assert.ok(codes(r).includes("E-UNSUPPORTED"));

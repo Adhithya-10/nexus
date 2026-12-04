@@ -149,7 +149,7 @@ describe("exports", () => {
       .add("R1", "resistor")
       .add("D1", "led", { colour: "blue" })
       .add("S1", "switch", { closed: true })
-      .add("Q1", "npn")
+      .add("Q1", "ne555")
       .w("I1.out", "R1.1")
       .w("R1.2", "S1.1")
       .w("S1.2", "D1.anode")

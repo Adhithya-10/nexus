@@ -177,6 +177,8 @@ export function useEditor() {
   const rename = useCallback((name: string) => setMeta((m) => ({ ...m, name: name.trim() || "Untitled circuit" })), []);
 
   const save = useCallback(() => {
+    // Never before the autosave is restored: it would overwrite the recovery copy with the placeholder project.
+    if (!hydrated) return;
     const saved = saveToLibrary(storage(), project);
     // Write the recovery copy now, marked clean: the debounced autosave could otherwise lose a reload race.
     writeAutosave(storage(), { project: { ...project, updatedAt: saved.updatedAt }, savedAt: new Date().toISOString(), clean: true });
@@ -184,7 +186,7 @@ export function useEditor() {
     setSavedDoc(doc);
     setSavedName(meta.name);
     notify(`Saved “${meta.name}” in this browser.`);
-  }, [project, doc, meta.name, notify]);
+  }, [project, doc, meta.name, notify, hydrated]);
 
   const newProject = useCallback(() => {
     load(newProjectV2("Untitled circuit", emptyDoc()));

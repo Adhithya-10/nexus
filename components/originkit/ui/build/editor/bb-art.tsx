@@ -259,7 +259,7 @@ function Pot({ part }: ArtProps) {
 }
 
 function To92({ part }: ArtProps) {
-  const label = part.kind === "npn" ? "3904" : "7000";
+  const label = ({ npn: "3904", pnp: "3906", nmos: "7000", pmos: "PMOS" } as Record<string, string>)[part.kind] ?? "";
   return (
     <g>
       <Lead x1={0} y1={0} x2={0} y2={0.3} />
@@ -409,7 +409,9 @@ export const PartArt = memo(function PartArt(props: ArtProps) {
     case "pot":
       return <Pot {...props} />;
     case "npn":
+    case "pnp":
     case "nmos":
+    case "pmos":
       return <To92 {...props} />;
     case "ne555":
     case "74hc00":

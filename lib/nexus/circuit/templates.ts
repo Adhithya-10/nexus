@@ -1,4 +1,4 @@
-// The six example circuits. Each is built with the same editing commands the user has, wired on BOTH the breadboard
+// The example circuits (six linear/diode circuits and an NPN transistor switch). Each is built with the same editing commands the user has, wired on BOTH the breadboard
 // (seated parts and jumpers) and the schematic (routed wires), so the two views agree and neither shows ratsnest.
 
 import { addPart, addWire, tapWire } from "./edit.ts";
@@ -234,6 +234,47 @@ export const TEMPLATES: ReadonlyArray<Template> = [
       b.tap(c, 36, 14, "NL2.net");
       b.sch("R2.2", "GND2.gnd");
       b.sch("R4.2", "GND3.gnd");
+      return b.doc;
+    },
+  },
+  {
+    id: "npn-led-switch",
+    name: "NPN transistor LED switch",
+    blurb: "A 2N3904 switches a red LED: a small base current through 10 kΩ controls the LED current in the collector.",
+    level: "Intermediate",
+    expect:
+      "S1 closed: I_B ≈ (5 V − 0.7 V) / 10 kΩ ≈ 0.43 mA, enough to saturate Q1 (V_CE ≈ 0.1 V), so I_C ≈ (5 V − V_LED − V_CE) / 330 Ω ≈ 9 mA and the LED lights. S1 open: R3 pulls the base to 0 V, Q1 is cut off and I_C ≈ 0.",
+    steps: [
+      "The bench supply feeds the red rail. S1 connects + to the 10 kΩ base resistor R1; R3 (100 kΩ) holds the base at 0 V when S1 is open.",
+      "Q1's leads are E-B-C from the left (flat side facing you): the emitter goes to the blue rail, the base to R1, the collector to the LED's cathode through the yellow jumper.",
+      "R2 (330 Ω) and the LED sit between the red rail and the collector: this is the load the transistor switches.",
+      "Run: Q1 shows saturation, V_CE about 0.1 V, and the LED current is (5 − V_LED − V_CE) / 330 Ω. Compare I_C with β·I_B: it is far smaller, which is what saturation means.",
+      "Open S1 and run again: Q1 is in cutoff and the LED is dark. Try R1 = 1 MΩ to see the transistor leave saturation (forward-active, I_C ≈ β·I_B).",
+    ],
+    build: () => {
+      const b = new Builder().bench(5);
+      b.part("S1", "switch", { closed: true }, [14, 16], [5, 5]);
+      b.part("R1", "resistor", { resistance: 10000 }, [22, 16], [7, 6]);
+      b.part("Q1", "npn", {}, [30, 16], [10, 4]);
+      b.part("R3", "resistor", { resistance: 100000 }, [26, 22, 90], [11, 7]);
+      b.part("R2", "resistor", { resistance: 330 }, [24, 5], [25, 7, 180]);
+      b.part("D1", "led", { colour: "red" }, [32, 9, 90], [21, 5, 180]);
+      b.part("GND2", "ground", {}, [26, 28]);
+      b.part("GND3", "ground", {}, [32, 23]);
+      // Breadboard: + rail → S1 (column 5); emitter (10) and pull-down (15) → − rail; collector (12) → LED cathode (20);
+      // R2 from the + rail (column 25) to the LED anode (21).
+      b.bb(rail("tp", 5), "a5", RED).bb("a10", rail("tn", 10), BLACK).bb("a15", rail("tn", 15), BLACK);
+      b.bb("a12", "a20", YELLOW).bb(rail("tp", 25), "a25", RED);
+      // Schematic.
+      const supply = b.sch("V1.pos", "R2.1", [[6, 5]]);
+      b.tap(supply, 6, 8, "S1.1", [[11, 8]]);
+      b.sch("S1.2", "R1.1");
+      const base = b.sch("R1.2", "Q1.base");
+      b.tap(base, 26, 16, "R3.1");
+      b.sch("R3.2", "GND2.gnd");
+      b.sch("Q1.emitter", "GND3.gnd");
+      b.sch("R2.2", "D1.anode", [[32, 5]]);
+      b.sch("D1.cathode", "Q1.collector");
       return b.doc;
     },
   },

@@ -1,4 +1,4 @@
-// NEXUS DC operating-point solver: Modified Nodal Analysis (MNA) with Newton–Raphson for diodes and LEDs.
+// NEXUS DC operating-point solver: Modified Nodal Analysis (MNA) with Newton–Raphson for diodes, LEDs and transistors.
 //
 // Unknowns: x = [v_1 … v_n, i_1 … i_m]   node voltages (node 0 = ground) and the currents of voltage-defined branches
 // Equations: A·x = b
@@ -10,6 +10,15 @@
 //   diode (a,k): Shockley I = Is·(exp(V/(n·Vt)) − 1) + gmin·V, linearised at V₀ each iteration as a conductance
 //                g = Is/(n·Vt)·exp(V₀/(n·Vt)) + gmin in parallel with a current source Ieq = I(V₀) − g·V₀.
 //                Series resistance Rs is an ordinary resistor to an internal node.
+//   BJT (c,b,e) and MOSFET (d,g,s): the equations in ./devices.ts (Ebers–Moll, square law) linearised each iteration as
+//                a 3×3 conductance block g[k][l] = ∂I_k/∂V_l plus Norton currents ieq = I(V₀) − g·V₀.
+//                Junction steps are limited with pnjlim (BJT V_BE, V_BC) and fetlim/limvds (MOSFET V_GS, V_DS) as in SPICE3.
+//
+// Convergence: an iteration converges when no device voltage was limited and every unknown changed by less than
+// reltol·|x| + vntol (voltages) or + abstol (branch currents), after at least two iterations. Plain Newton (from
+// SPICE-style initial junction voltages) is tried first; if it fails, gmin stepping (1e-2 → 1e-12 S from every node to
+// ground, then 0), then source stepping (sources ramped 10 % → 100 %). Each Newton run is capped at maxIter iterations.
+// If everything fails the result is E-NOCONV with no values.
 //
 // Before any matrix is built the topology is checked (no ground, floating islands, current-source cut-sets, loops of
 // voltage-defined branches, contradictory sources, unsupported parts, invalid parameters). If a check fails, or the
@@ -17,8 +26,29 @@
 
 import { endKey, type CircuitDoc, type Part } from "../circuit/model.ts";
 import { buildNetlist, type Netlist } from "../circuit/nets.ts";
-import { diodeModelOf, numParam, paramOf, partParamErrors, specOf, VT_27C, type DiodeModel } from "../circuit/parts.ts";
+import { bjtModelOf, bjtParamsOf, diodeModelOf, mosModelOf, mosParamsOf, numParam, paramOf, partParamErrors, specOf, VT_27C, type DiodeModel } from "../circuit/parts.ts";
+import {
+  bjtCurrents,
+  bjtFrame,
+  bjtLinearize,
+  bjtRegion,
+  junctionVcrit,
+  mosCurrents,
+  mosFrame,
+  mosLimit,
+  mosLinearize,
+  mosRegion,
+  mosVth,
+  pnjlim,
+  type BjtParams,
+  type BjtRegion,
+  type MosParams,
+  type MosRegion,
+  type TerminalLinearization,
+} from "./devices.ts";
 import { residual, solveDense } from "./linalg.ts";
+
+export { pnjlim };
 
 // ---------- Public types ----------
 
@@ -49,7 +79,37 @@ export type PartResult = {
   /** LEDs: forward current relative to 20 mA, clamped to 0…1.5. */
   readonly brightness?: number;
   readonly state?: string;
+  /** Transistors only: the operating point in device terms (terminal currents are INTO the device). */
+  readonly transistor?: TransistorOp;
 };
+
+export type TransistorOp =
+  | {
+      readonly type: "bjt";
+      readonly polarity: "npn" | "pnp";
+      readonly region: BjtRegion;
+      /** V_B − V_E, V_C − V_E, V_B − V_C (actual, not mirrored), V. */
+      readonly vbe: number;
+      readonly vce: number;
+      readonly vbc: number;
+      readonly ic: number;
+      readonly ib: number;
+      readonly ie: number;
+      /** I_C / I_B (null when I_B ≈ 0). */
+      readonly beta: number | null;
+    }
+  | {
+      readonly type: "mosfet";
+      readonly polarity: "nmos" | "pmos";
+      readonly region: MosRegion;
+      /** V_G − V_S, V_D − V_S (actual), V. */
+      readonly vgs: number;
+      readonly vds: number;
+      /** Current into the drain, A (gate current is 0). */
+      readonly id: number;
+      /** Threshold in SPICE convention (VTO), V. */
+      readonly vth: number;
+    };
 
 export type NodeResult = { readonly net: string; readonly key: string; readonly v: number | null };
 
@@ -118,7 +178,13 @@ type ER = { t: "R"; a: number; b: number; r: number; owner: string; sec: string 
 type EV = { t: "V"; a: number; b: number; e: number; owner: string; role: "source" | "inductor" | "switch" | "short"; k: number };
 type EI = { t: "I"; from: number; to: number; i: number; owner: string };
 type ED = { t: "D"; a: number; k: number; m: DiodeModel; owner: string };
-type El = ER | EV | EI | ED;
+type EQ = { t: "Q"; c: number; b: number; e: number; m: BjtParams; owner: string };
+type EM = { t: "M"; d: number; g: number; s: number; m: MosParams; owner: string };
+type El = ER | EV | EI | ED | EQ | EM;
+
+/** The nodes an element touches, in its terminal order. */
+const nodesOf = (el: El): number[] =>
+  el.t === "I" ? [el.from, el.to] : el.t === "D" ? [el.a, el.k] : el.t === "Q" ? [el.c, el.b, el.e] : el.t === "M" ? [el.d, el.g, el.s] : [el.a, el.b];
 
 type Flat = {
   els: El[];
@@ -197,6 +263,14 @@ function flatten(doc: CircuitDoc, nl: Netlist, opt: DcOptions): Flat {
         } else els.push({ t: "D", a, k, m, owner: p.id });
         break;
       }
+      case "npn":
+      case "pnp":
+        els.push({ t: "Q", c: n("collector"), b: n("base"), e: n("emitter"), m: bjtParamsOf(p)!, owner: p.id });
+        break;
+      case "nmos":
+      case "pmos":
+        els.push({ t: "M", d: n("drain"), g: n("gate"), s: n("source"), m: mosParamsOf(p)!, owner: p.id });
+        break;
       default:
         break; // ground, label: connectivity only. Design-only parts are rejected before flattening.
     }
@@ -273,17 +347,7 @@ function diodeIG(m: DiodeModel, v: number, gmin: number): [number, number] {
   return [i + gmin * v, g + gmin];
 }
 
-/** SPICE3 pnjlim: limits the junction-voltage step so the exponential cannot run away between iterations. */
-export function pnjlim(vnew: number, vold: number, vt: number, vcr: number): number {
-  if (vnew > vcr && Math.abs(vnew - vold) > 2 * vt) {
-    if (vold > 0) {
-      const arg = 1 + (vnew - vold) / vt;
-      return arg > 0 ? vold + vt * Math.log(arg) : vcr;
-    }
-    return vt * Math.log(vnew / vt);
-  }
-  return vnew;
-}
+// pnjlim (SPICE3 junction limiting) lives in ./devices.ts and is re-exported above.
 
 // ---------- Solver ----------
 
@@ -369,13 +433,16 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
   }
   if (diags.some((d) => d.severity === "error")) return fail();
 
-  // 3. DC paths to ground. Conducting at DC: resistors, voltage branches, diodes. Not: capacitors, open switches,
-  //    current sources. Nodes with no such path are floating; a current source feeding a floating island is a
-  //    contradiction (KCL cannot hold), otherwise the island's voltages are simply undefined.
+  // 3. DC paths to ground. Conducting at DC: resistors, voltage branches, diodes, BJT junctions (B–E, B–C) and MOSFET
+  //    channels (D–S, at least gmin). Not: capacitors, open switches, current sources, MOSFET gates. Nodes with no such
+  //    path are floating; a current source feeding a floating island is a contradiction (KCL cannot hold), otherwise
+  //    the island's voltages are simply undefined.
   const cuf = simpleUF(N);
   for (const el of flat.els) {
     if (el.t === "R" || (el.t === "V" && !skipped.has(el))) cuf.union(el.a, el.b);
     else if (el.t === "D") cuf.union(el.a, el.k);
+    else if (el.t === "Q") (cuf.union(el.b, el.e), cuf.union(el.b, el.c));
+    else if (el.t === "M") cuf.union(el.d, el.s);
   }
   const groundRoot = cuf.find(0);
   const injection = new Map<number, { sum: number; parts: Set<string> }>();
@@ -408,13 +475,22 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
   if (diags.some((d) => d.severity === "error")) return fail();
   const floating = new Set<number>();
   for (let i = 1; i < N; i++) if (cuf.find(i) !== groundRoot) floating.add(i);
+  // A MOSFET whose channel is connected but whose gate floats has an undefined state: refuse rather than guess.
+  for (const el of flat.els) {
+    if (el.t !== "M" || !floating.has(el.g) || (floating.has(el.d) && floating.has(el.s))) continue;
+    diags.push({
+      severity: "error",
+      code: "E-GATEFLOAT",
+      message: `${ref(el.owner)}'s gate (net ${flat.names[el.g]}) has no DC path to any voltage. A MOSFET gate draws no DC current, so its voltage, and whether the transistor is on, is undefined. Connect the gate through a resistor to a defined voltage (for example a pull-down to ground).`,
+      parts: [el.owner],
+      nets: [flat.names[el.g]],
+    });
+  }
+  if (diags.some((d) => d.severity === "error")) return fail();
   if (floating.size) {
     const nets = [...floating].map((i) => flat.names[i]).filter((s) => !s.includes("#"));
     const parts = new Set<string>();
-    for (const el of flat.els) {
-      const ns = el.t === "I" ? [el.from, el.to] : el.t === "D" ? [el.a, el.k] : [el.a, el.b];
-      if (ns.some((x) => floating.has(x))) parts.add(el.owner);
-    }
+    for (const el of flat.els) if (nodesOf(el).some((x) => floating.has(x))) parts.add(el.owner);
     diags.push({
       severity: "warning",
       code: "W-FLOAT",
@@ -431,16 +507,27 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
   const live = (a: number) => a === 0 || idx[a] >= 0;
   const els = flat.els.filter((el) => {
     if (el.t === "V" && skipped.has(el)) return false;
-    const ns = el.t === "I" ? [el.from, el.to] : el.t === "D" ? [el.a, el.k] : [el.a, el.b];
-    return ns.every(live);
+    return nodesOf(el).every(live);
   });
   let m = 0;
   for (const el of els) if (el.t === "V") el.k = m++;
   const size = n + m;
-  const diodes = els.filter((e): e is ED => e.t === "D");
   const row = (node: number) => (node === 0 ? -1 : idx[node]);
 
-  const assemble = (vd: Float64Array, gNode: number, src: number) => {
+  // Nonlinear devices and their Newton state: diodes 1 value (V_D), BJTs 2 (V_BE, V_BC), MOSFETs 2 (V_GS, V_DS),
+  // all in the device's N frame. The matrix is linearised at the (limited) state, not at the raw solution.
+  type Dev = { el: ED | EQ | EM; off: number };
+  const devs: Dev[] = [];
+  let stateLen = 0;
+  for (const el of els)
+    if (el.t === "D" || el.t === "Q" || el.t === "M") {
+      devs.push({ el, off: stateLen });
+      stateLen += el.t === "D" ? 1 : 2;
+    }
+  const nonlinear = devs.length > 0;
+  const vcritQ = (q: BjtParams) => junctionVcrit(q.is, q.vt);
+
+  const assemble = (st: Float64Array, gNode: number, src: number) => {
     const A = Array.from({ length: size }, () => new Float64Array(size));
     const b = new Float64Array(size);
     const G = (a: number, c: number, g: number) => {
@@ -460,7 +547,21 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
       if (i >= 0) b[i] -= cur;
       if (j >= 0) b[j] += cur;
     };
-    let di = 0;
+    /** A multi-terminal device: I_k ≈ Σ g[k][l]·V_l + ieq_k leaves node k into the device. */
+    const stamp = (nodes: number[], lin: TerminalLinearization, v0: number[]) => {
+      for (let k = 0; k < nodes.length; k++) {
+        const r = row(nodes[k]);
+        if (r < 0) continue;
+        let ieq = lin.i[k];
+        for (let l = 0; l < nodes.length; l++) {
+          const g = lin.g[k][l];
+          ieq -= g * v0[l];
+          const c = row(nodes[l]);
+          if (c >= 0) A[r][c] += g;
+        }
+        b[r] -= ieq;
+      }
+    };
     for (const el of els) {
       if (el.t === "R") G(el.a, el.b, 1 / el.r);
       else if (el.t === "I") J(el.from, el.to, el.i * src);
@@ -471,11 +572,25 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
         if (i >= 0) (A[i][k] += 1, (A[k][i] += 1));
         if (j >= 0) (A[j][k] -= 1, (A[k][j] -= 1));
         b[k] = el.e * src;
-      } else {
-        const v0 = vd[di++];
+      }
+    }
+    for (const { el, off } of devs) {
+      if (el.t === "D") {
+        const v0 = st[off];
         const [id, gd] = diodeIG(el.m, v0, opt.gmin);
         G(el.a, el.k, gd);
         J(el.a, el.k, id - gd * v0);
+      } else if (el.t === "Q") {
+        const vbe = st[off];
+        const vbc = st[off + 1];
+        const p = el.m.polarity;
+        // Node voltages consistent with the state (only differences matter): V_E = 0.
+        stamp([el.c, el.b, el.e], bjtLinearize(el.m, vbe, vbc, opt.gmin), [p * (vbe - vbc), p * vbe, 0]);
+      } else {
+        const vgs = st[off];
+        const vds = st[off + 1];
+        const p = el.m.polarity;
+        stamp([el.d, el.g, el.s], mosLinearize(el.m, vgs, vds, opt.gmin), [p * vds, p * vgs, 0]);
       }
     }
     if (gNode > 0) for (let i = 0; i < n; i++) A[i][i] += gNode;
@@ -483,27 +598,67 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
   };
 
   const volt = (x: Float64Array, node: number) => (node === 0 ? 0 : x[idx[node]]);
-  const vdOf = (x: Float64Array) => Float64Array.from(diodes, (d) => volt(x, d.a) - volt(x, d.k));
+  /** Raw device state implied by a solution vector. */
+  const stateOf = (x: Float64Array) => {
+    const st = new Float64Array(stateLen);
+    for (const { el, off } of devs) {
+      if (el.t === "D") st[off] = volt(x, el.a) - volt(x, el.k);
+      else if (el.t === "Q") {
+        const f = bjtFrame(el.m, volt(x, el.c), volt(x, el.b), volt(x, el.e));
+        st[off] = f.vbe;
+        st[off + 1] = f.vbc;
+      } else {
+        const f = mosFrame(el.m, volt(x, el.d), volt(x, el.g), volt(x, el.s));
+        st[off] = f.vgs;
+        st[off + 1] = f.vds;
+      }
+    }
+    return st;
+  };
+  /** Applies step limiting; returns the limited state and whether anything was limited. */
+  const limit = (raw: Float64Array, old: Float64Array): [Float64Array, boolean] => {
+    const next = Float64Array.from(raw);
+    let limited = false;
+    const set = (i: number, v: number) => {
+      if (Math.abs(v - raw[i]) > 1e-12 * (1 + Math.abs(raw[i]))) {
+        next[i] = v;
+        limited = true;
+      }
+    };
+    for (const { el, off } of devs) {
+      if (el.t === "D") set(off, pnjlim(raw[off], old[off], nvt(el.m), vcrit(el.m)));
+      else if (el.t === "Q") {
+        const vc = vcritQ(el.m);
+        set(off, pnjlim(raw[off], old[off], el.m.vt, vc));
+        set(off + 1, pnjlim(raw[off + 1], old[off + 1], el.m.vt, vc));
+      } else {
+        const l = mosLimit(el.m, raw[off], raw[off + 1], old[off], old[off + 1]);
+        set(off, l.vgs);
+        set(off + 1, l.vds);
+      }
+    }
+    return [next, limited];
+  };
 
   type Run = { ok: true; x: Float64Array; vd: Float64Array; it: number; res: number } | { ok: false; reason: "singular" | "noconv"; row?: number; it: number };
   let totalIt = 0;
-  const newton = (x0: Float64Array, vd0: Float64Array, gNode: number, src: number): Run => {
+  let solvedOnce = false;
+  let singularLater = false;
+  const newton = (x0: Float64Array, st0: Float64Array, gNode: number, src: number): Run => {
     let x: Float64Array = x0;
-    let vd: Float64Array = Float64Array.from(vd0);
+    let st: Float64Array = Float64Array.from(st0);
     for (let it = 1; it <= opt.maxIter; it++) {
       totalIt++;
-      const { A, b } = assemble(vd, gNode, src);
+      const { A, b } = assemble(st, gNode, src);
       const s = solveDense(A, b);
-      if (!s.ok) return { ok: false, reason: "singular", row: s.row, it };
-      const raw = vdOf(s.x);
-      let limited = false;
-      const next = new Float64Array(diodes.length);
-      diodes.forEach((d, i) => {
-        next[i] = pnjlim(raw[i], vd[i], nvt(d.m), vcrit(d.m));
-        if (next[i] !== raw[i]) limited = true;
-      });
+      if (!s.ok) {
+        if (solvedOnce) singularLater = true;
+        return { ok: false, reason: "singular", row: s.row, it };
+      }
+      solvedOnce = true;
+      const [next, limited] = limit(stateOf(s.x), st);
       let conv = !limited;
-      if (conv && diodes.length) {
+      if (conv && nonlinear) {
         for (let i = 0; i < size && conv; i++) {
           const tol = opt.reltol * Math.max(Math.abs(s.x[i]), Math.abs(x[i] ?? 0)) + (i < n ? opt.vntol : opt.abstol);
           if (!(Math.abs(s.x[i] - (x[i] ?? 0)) <= tol)) conv = false;
@@ -511,19 +666,22 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
         if (it === 1) conv = false;
       }
       x = s.x;
-      vd = next;
-      if (conv || diodes.length === 0) return { ok: true, x, vd, it, res: residual(A, s.x, b) };
+      st = next;
+      if (conv || !nonlinear) return { ok: true, x, vd: st, it, res: residual(A, s.x, b) };
     }
     return { ok: false, reason: "noconv", it: opt.maxIter };
   };
 
   const zero: Float64Array = new Float64Array(size);
-  const vd0: Float64Array = new Float64Array(diodes.length);
-  let method: SolveStats["method"] = diodes.length ? "newton" : "linear";
-  let run = newton(zero, vd0, 0, 1);
-  if (!run.ok && run.reason === "singular") {
-    const r = run.row ?? 0;
-    const what = r < n ? `node ${flat.names[[...idx].indexOf(r)] ?? "?"}` : `the current of a voltage branch`;
+  // Initial state (SPICE MODEINITJCT style): diodes at 0 V, BJTs with V_BE = Vcrit and V_BC = 0, MOSFETs at threshold.
+  const st0: Float64Array = new Float64Array(stateLen);
+  for (const { el, off } of devs) {
+    if (el.t === "Q") st0[off] = vcritQ(el.m);
+    else if (el.t === "M") st0[off] = mosVth(el.m);
+  }
+  const singular = (r: Extract<Run, { ok: false }>): DcResult => {
+    const rr = r.row ?? 0;
+    const what = rr < n ? `node ${flat.names[[...idx].indexOf(rr)] ?? "?"}` : `the current of a voltage branch`;
     diags.push({
       severity: "error",
       code: "E-SINGULAR",
@@ -531,12 +689,17 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
       parts: [],
     });
     return fail();
-  }
+  };
+  let method: SolveStats["method"] = nonlinear ? "newton" : "linear";
+  let run = newton(zero, st0, 0, 1);
+  // A linear circuit's singular matrix is structural. With nonlinear devices it may only be an "off" device's tiny
+  // conductance at the starting point, so the fallbacks get a chance first.
+  if (!run.ok && run.reason === "singular" && !nonlinear) return singular(run);
   if (!run.ok) {
     // Fallback 1: gmin stepping (a conductance from every node to ground, reduced decade by decade).
     method = "gmin-stepping";
     let x: Float64Array = zero;
-    let vd: Float64Array = vd0;
+    let vd: Float64Array = st0;
     let good = true;
     for (let g = 1e-2; g >= 1e-12 * 0.99; g /= 10) {
       const r = newton(x, vd, g, 1);
@@ -552,7 +715,7 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
       // Fallback 2: source stepping (ramp every source from 10 % to 100 %).
       method = "source-stepping";
       x = zero;
-      vd = vd0;
+      vd = st0;
       good = true;
       for (let s = 1; s <= 10; s++) {
         const r = newton(x, vd, 0, s / 10);
@@ -565,12 +728,15 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
       }
       run = good ? newton(x, vd, 0, 1) : run;
     }
+    // Singular before any solve succeeded: structural. Singular only after some iterations: the device conductances
+    // grew beyond what the matrix can hold, which is a convergence failure, not a topology fault.
+    if (!run.ok && run.reason === "singular" && !solvedOnce) return singular(run);
     if (!run.ok) {
       diags.push({
         severity: "error",
         code: "E-NOCONV",
-        message: `Newton–Raphson did not converge (${opt.maxIter} iterations; gmin stepping and source stepping also failed). No result is shown rather than an unconverged one.`,
-        parts: diodes.map((d) => d.owner),
+        message: `Newton–Raphson did not converge (${opt.maxIter} iterations; gmin stepping and source stepping also failed). No result is shown rather than an unconverged one.${singularLater ? " The device conductances grew too large to solve: check for a diode or transistor junction connected straight across a voltage source with no resistor to limit its current." : ""}`,
+        parts: devs.map((d) => d.el.owner),
       });
       return fail();
     }
@@ -582,11 +748,21 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
   const branchI = new Map<EV, number>();
   for (const el of els) if (el.t === "V") branchI.set(el, x[n + el.k]);
   const elCurrent = (el: El): number => {
-    // current from first node to second node through the element
+    // current from first node to second node through the element (transistors: into the first terminal)
     if (el.t === "R") return (V(el.a)! - V(el.b)!) / el.r;
     if (el.t === "V") return branchI.get(el)!;
     if (el.t === "I") return el.i; // from → to
+    if (el.t === "Q" || el.t === "M") return devCurrents(el)[0];
     return diodeIG(el.m, V(el.a)! - V(el.k)!, opt.gmin)[0];
+  };
+  /** Currents INTO a transistor at its terminals (exact equations at the final node voltages), in nodesOf() order. */
+  const devCurrents = (el: EQ | EM): number[] => {
+    if (el.t === "Q") {
+      const c = bjtCurrents(el.m, V(el.c)!, V(el.b)!, V(el.e)!, opt.gmin);
+      return [c.ic, c.ib, c.ie];
+    }
+    const c = mosCurrents(el.m, V(el.d)!, V(el.g)!, V(el.s)!, opt.gmin);
+    return [c.id, c.ig, c.is];
   };
 
   // Exact KCL check and power sum with the nonlinear equations.
@@ -594,11 +770,22 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
   let pSum = 0;
   let pScale = 0;
   for (const el of els) {
-    const i = elCurrent(el);
-    const [a, b] = el.t === "I" ? [el.from, el.to] : el.t === "D" ? [el.a, el.k] : [el.a, el.b];
-    kcl[a] -= i;
-    kcl[b] += i;
-    const p = el.t === "I" ? (V(el.from)! - V(el.to)!) * el.i : (V(a)! - V(b)!) * i;
+    let p: number;
+    if (el.t === "Q" || el.t === "M") {
+      const ns = nodesOf(el);
+      const is = devCurrents(el);
+      p = 0;
+      ns.forEach((node, k) => {
+        kcl[node] -= is[k];
+        p += V(node)! * is[k];
+      });
+    } else {
+      const i = elCurrent(el);
+      const [a, b] = nodesOf(el);
+      kcl[a] -= i;
+      kcl[b] += i;
+      p = el.t === "I" ? (V(el.from)! - V(el.to)!) * el.i : (V(a)! - V(b)!) * i;
+    }
     pSum += p;
     pScale += Math.abs(p);
   }
@@ -624,6 +811,7 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
     let pw: number | null = det ? 0 : null;
     let brightness: number | undefined;
     let state: string | undefined;
+    let transistor: TransistorOp | undefined;
     if (det) {
       const addT = (pin: string, cur: number) => termI.set(pin, (termI.get(pin) ?? 0) + cur);
       switch (p.kind) {
@@ -680,6 +868,40 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
           state = cur > 1e-6 ? "conducting" : v! < 0 ? "reverse-biased" : "off";
           break;
         }
+        case "npn":
+        case "pnp": {
+          const q = own.find((e): e is EQ => e.t === "Q")!;
+          const [ic, ib, ie] = devCurrents(q);
+          addT("collector", ic);
+          addT("base", ib);
+          addT("emitter", ie);
+          i = termI.get(pins[0]) ?? 0;
+          const vc = pinV("collector")!;
+          const vb = pinV("base")!;
+          const ve = pinV("emitter")!;
+          const f = bjtFrame(q.m, vc, vb, ve);
+          const region = bjtRegion(q.m, f.vbe, f.vbc);
+          state = region;
+          transistor = { type: "bjt", polarity: p.kind, region, vbe: vb - ve, vce: vc - ve, vbc: vb - vc, ic, ib, ie, beta: region !== "cutoff" && Math.abs(ib) > 1e-15 ? ic / ib : null };
+          break;
+        }
+        case "nmos":
+        case "pmos": {
+          const mo = own.find((e): e is EM => e.t === "M")!;
+          const [id, ig, is] = devCurrents(mo);
+          addT("drain", id);
+          addT("gate", ig);
+          addT("source", is);
+          i = termI.get(pins[0]) ?? 0;
+          const vd = pinV("drain")!;
+          const vg = pinV("gate")!;
+          const vs = pinV("source")!;
+          const f = mosFrame(mo.m, vd, vg, vs);
+          const region = mosRegion(mo.m, f.vgs, f.vds);
+          state = region;
+          transistor = { type: "mosfet", polarity: p.kind, region, vgs: vg - vs, vds: vd - vs, id, vth: mo.m.vto };
+          break;
+        }
       }
       pw = 0;
       for (const pin of pins) pw += (pinV(pin) ?? 0) * (termI.get(pin) ?? 0);
@@ -694,6 +916,7 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
       terminals: pins.map((pin) => ({ pin, net: netName(pin), v: pinV(pin), i: termI.get(pin) ?? null })),
       ...(brightness !== undefined ? { brightness } : {}),
       ...(state ? { state } : {}),
+      ...(transistor ? { transistor } : {}),
     });
   }
 
@@ -708,6 +931,23 @@ export function solveDc(doc: CircuitDoc, options: DcOptions = {}): DcResult {
       const m = diodeModelOf(p)!;
       if (r.i > m.iMax) diags.push({ severity: "warning", code: "W-DMAX", message: `${r.ref} carries ${fmtA(r.i)}, above the ${fmtA(m.iMax)} maximum used for this model. A real part would be damaged; add or increase a series resistor.`, parts: [r.id] });
       if (r.kind === "led" && r.v !== null && r.v < -5) diags.push({ severity: "warning", code: "W-LEDREV", message: `${r.ref} is reverse-biased by ${fmtV(-r.v)}. Typical LEDs are rated for only 5 V reverse; breakdown is not modelled.`, parts: [r.id] });
+    }
+    const t = r.transistor;
+    if (t) {
+      const model = t.type === "bjt" ? bjtModelOf(p) : mosModelOf(p);
+      const rt = model?.ratings ?? {};
+      const name = model?.label ?? r.kind;
+      const warn = (code: string, message: string) => diags.push({ severity: "warning", code, message, parts: [r.id] });
+      // Magnitudes in the device's own (N-frame) sense: for PNP/PMOS the voltages and currents are negative.
+      const sgn = t.polarity === "npn" || t.polarity === "nmos" ? 1 : -1;
+      const iMain = t.type === "bjt" ? t.ic : t.id;
+      const vMain = sgn * (t.type === "bjt" ? t.vce : t.vds);
+      const label = t.type === "bjt" ? ["I_C", "V_CE", "VCEO"] : ["I_D", "V_DS", "V_DS(max)"];
+      if (rt.iMax !== undefined && Math.abs(iMain) > rt.iMax) warn("W-QIMAX", `${r.ref} carries |${label[0]}| = ${fmtA(Math.abs(iMain))}, above the ${fmtA(rt.iMax)} continuous rating of the ${name}. A real part would overheat or fail.`);
+      if (rt.vMax !== undefined && Math.abs(vMain) > rt.vMax) warn("W-QVMAX", `${r.ref} has |${label[1]}| = ${fmtV(Math.abs(vMain))}, above the ${fmtV(rt.vMax)} ${label[2]} rating of the ${name}. Breakdown is not modelled, so the result is not physical.`);
+      if (t.type === "bjt" && rt.vCtrlMax !== undefined && -sgn * t.vbe > rt.vCtrlMax) warn("W-QVEBO", `${r.ref}'s emitter-base junction is reverse-biased by ${fmtV(-sgn * t.vbe)}, above the ${fmtV(rt.vCtrlMax)} VEBO rating. Breakdown is not modelled.`);
+      if (t.type === "mosfet" && rt.vCtrlMax !== undefined && Math.abs(t.vgs) > rt.vCtrlMax) warn("W-QVGS", `${r.ref} has |V_GS| = ${fmtV(Math.abs(t.vgs))}, above the ±${fmtV(rt.vCtrlMax)} gate rating: the gate oxide would be damaged.`);
+      if (rt.pMax !== undefined && r.p !== null && r.p > rt.pMax) warn("W-QPOWER", `${r.ref} dissipates ${fmtW(r.p)}, above the ${fmtW(rt.pMax)} rating of the ${name} (25 °C ambient).`);
     }
   }
 

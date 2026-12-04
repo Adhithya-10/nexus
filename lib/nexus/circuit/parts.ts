@@ -3,7 +3,8 @@
 // lib/nexus/components; a spec links to it through `component`.
 //
 // sim:
-//   "supported"   has a DC model in lib/nexus/sim (see NEXUS.md, "Supported component models").
+//   "supported"   has a DC model in lib/nexus/sim (see NEXUS.md, "Supported component models"). Transistors (npn, pnp,
+//                 nmos, pmos) use the device equations in lib/nexus/sim/devices.ts.
 //   "design-only" can be placed, wired, checked and exported to BOM, but blocks simulation with a clear message.
 //   "annotation"  net labels: connect nets by name, no electrical model of their own.
 //
@@ -14,6 +15,7 @@
 
 import { getComponent } from "../components/index.ts";
 import type { ComponentId } from "../models.ts";
+import type { BjtParams, MosParams } from "../sim/devices.ts";
 import type { Part, ParamValue } from "./model.ts";
 
 export type ParamSpec = {
@@ -150,6 +152,139 @@ export const LED_MODELS: Readonly<Record<string, DiodeModel & { vf: number; colo
     ];
   }),
 );
+
+// ---------- Transistor model parameters ----------
+//
+// Simplified educational fits, NOT production-grade or manufacturer-issued models. The DC equations are in
+// lib/nexus/sim/devices.ts (transport Ebers–Moll with forward Early effect; level-1 square law). Ratings are used only for
+// warnings. Editable per part: βF and VAF (BJTs), VTO, KP and λ (MOSFETs); the defaults below apply otherwise.
+
+export type TransistorRatings = {
+  /** Continuous collector / drain current magnitude, A. */
+  readonly iMax?: number;
+  /** Collector-emitter (VCEO) / drain-source voltage magnitude, V. */
+  readonly vMax?: number;
+  /** Emitter-base reverse voltage (VEBO) for BJTs, or |VGS| maximum for MOSFETs, V. */
+  readonly vCtrlMax?: number;
+  /** Total dissipation at 25 °C ambient, W. */
+  readonly pMax?: number;
+};
+
+export type BjtModel = {
+  readonly id: string;
+  readonly label: string;
+  readonly polarity: "npn" | "pnp";
+  readonly is: number;
+  readonly bf: number;
+  readonly br: number;
+  readonly vaf: number;
+  readonly ratings: TransistorRatings;
+  readonly source: string;
+};
+
+export type MosModel = {
+  readonly id: string;
+  readonly label: string;
+  readonly polarity: "nmos" | "pmos";
+  /** SPICE VTO, V (negative for an enhancement PMOS). */
+  readonly vto: number;
+  /** β = KP·W/L, A/V². */
+  readonly kp: number;
+  readonly lambda: number;
+  readonly ratings: TransistorRatings;
+  readonly source: string;
+};
+
+export const BJT_MODELS: Readonly<Record<string, BjtModel>> = {
+  "2n3904": {
+    id: "2n3904",
+    label: "2N3904 NPN",
+    polarity: "npn",
+    is: 6.734e-15,
+    bf: 200,
+    br: 0.7371,
+    vaf: 74.03,
+    ratings: { iMax: 0.2, vMax: 40, vCtrlMax: 6, pMax: 0.625 },
+    source:
+      "Approximation from the widely distributed 2N3904 Gummel–Poon SPICE model (Is = 6.734 fA, BR = 0.7371, VAF = 74.03 V). That model's BF = 416.4 is reduced in practice by its Ise/Ikf terms, which this simplified model omits, so βF = 200 is used: a typical hFE near 10 mA (datasheet 100–300). Ratings IC 200 mA, VCEO 40 V, VEBO 6 V, 625 mW from the onsemi 2N3904 datasheet.",
+  },
+  "2n3906": {
+    id: "2n3906",
+    label: "2N3906 PNP",
+    polarity: "pnp",
+    is: 1.41e-15,
+    bf: 180.7,
+    br: 4.977,
+    vaf: 18.7,
+    ratings: { iMax: 0.2, vMax: 40, vCtrlMax: 5, pMax: 0.625 },
+    source:
+      "Approximation from the widely distributed 2N3906 Gummel–Poon SPICE model (Is = 1.41 fA, BF = 180.7, BR = 4.977, VAF = 18.7 V); its Ikf, Ise, resistances and capacitances are omitted. Ratings IC 200 mA, VCEO 40 V, VEBO 5 V, 625 mW from the onsemi 2N3906 datasheet (verify for your vendor).",
+  },
+};
+
+export const MOS_MODELS: Readonly<Record<string, MosModel>> = {
+  "2n7000": {
+    id: "2n7000",
+    label: "2N7000 N-channel",
+    polarity: "nmos",
+    vto: 2.1,
+    kp: 0.1,
+    lambda: 0.01,
+    ratings: { iMax: 0.2, vMax: 60, vCtrlMax: 20, pMax: 0.4 },
+    source:
+      "NEXUS level-1 fit, not a manufacturer model: VTO = 2.1 V (typical VGS(th), datasheet 0.8–3 V), KP = 0.1 A/V² so RDS(on) ≈ 1/(KP·(10 V − VTO)) ≈ 1.3 Ω at VGS = 10 V (datasheet typical about 1.2 Ω), λ = 0.01 /V assumed. Real 2N7000s vary widely. Ratings VDS 60 V, ID 200 mA, VGS ±20 V, 400 mW from the onsemi 2N7000 datasheet.",
+  },
+  "pmos-generic": {
+    id: "pmos-generic",
+    label: "Generic small-signal P-channel",
+    polarity: "pmos",
+    vto: -2,
+    kp: 0.05,
+    lambda: 0.01,
+    ratings: {},
+    source:
+      "Generic educational P-channel enhancement MOSFET, not any specific part: VTO = −2 V, KP = 0.05 A/V² (RDS(on) ≈ 2.5 Ω at VGS = −10 V), λ = 0.01 /V. No ratings are assumed, so no over-rating warnings are given: check your actual part's datasheet.",
+  },
+};
+
+const KIND_MODEL: Readonly<Record<string, string>> = { npn: "2n3904", pnp: "2n3906", nmos: "2n7000", pmos: "pmos-generic" };
+
+/** The documented model for a transistor kind, with this part's edited parameters applied. */
+export function bjtModelOf(p: Part): BjtModel | undefined {
+  const base = p.kind === "npn" || p.kind === "pnp" ? BJT_MODELS[KIND_MODEL[p.kind]] : undefined;
+  return base && { ...base, bf: numParam(p, "bf"), vaf: numParam(p, "vaf") };
+}
+
+export function mosModelOf(p: Part): MosModel | undefined {
+  const base = p.kind === "nmos" || p.kind === "pmos" ? MOS_MODELS[KIND_MODEL[p.kind]] : undefined;
+  return base && { ...base, vto: numParam(p, "vto"), kp: numParam(p, "kp"), lambda: numParam(p, "lambda") };
+}
+
+/** Device-equation parameters (lib/nexus/sim/devices.ts) for a BJT part. VAF = 0 means no Early effect. */
+export function bjtParamsOf(p: Part): BjtParams | undefined {
+  const m = bjtModelOf(p);
+  return m && { polarity: m.polarity === "npn" ? 1 : -1, is: m.is, bf: m.bf, br: m.br, vaf: m.vaf > 0 ? m.vaf : Infinity, vt: VT_27C };
+}
+
+export function mosParamsOf(p: Part): MosParams | undefined {
+  const m = mosModelOf(p);
+  return m && { polarity: m.polarity === "nmos" ? 1 : -1, vto: m.vto, kp: m.kp, lambda: m.lambda };
+}
+
+const bjtParams = (m: BjtModel): ParamSpec[] => [
+  { key: "bf", label: "Forward β (βF)", kind: "number", unit: "", default: m.bf, min: 0, exclusiveMin: true, electrical: true, hint: `Ideal forward current gain. ${m.label} default ${m.bf}; real parts vary widely.` },
+  { key: "vaf", label: "Early voltage VAF", kind: "number", unit: "V", default: m.vaf, min: 0, electrical: true, hint: "Makes IC rise slowly with VCE in the active region. 0 turns the Early effect off." },
+];
+
+const mosParams = (m: MosModel): ParamSpec[] => [
+  m.polarity === "nmos"
+    ? { key: "vto", label: "Threshold VTO", kind: "number", unit: "V", default: m.vto, min: 0, electrical: true, hint: "Gate-source voltage where the channel starts to conduct (enhancement mode: positive)." }
+    : { key: "vto", label: "Threshold VTO", kind: "number", unit: "V", default: m.vto, max: 0, electrical: true, hint: "SPICE convention: negative for a P-channel enhancement MOSFET (it turns on when VGS < VTO)." },
+  { key: "kp", label: "Transconductance β (KP·W/L)", kind: "number", unit: "A/V²", default: m.kp, min: 0, exclusiveMin: true, electrical: true, hint: "In saturation ID = β/2·(VGS − VTO)²·(1 + λ·VDS)." },
+  { key: "lambda", label: "Channel-length modulation λ", kind: "number", unit: "1/V", default: m.lambda, min: 0, max: 1, electrical: true },
+];
+
+const TO92_BOX: readonly [number, number, number, number] = [-3, -3, 3, 3];
 
 // ---------- Specs ----------
 
@@ -409,19 +544,40 @@ export const PART_SPECS: ReadonlyArray<PartSpec> = [
     prefix: "Q",
     group: "Semiconductors",
     component: "bjt-2n3904",
-    sim: "design-only",
+    sim: "supported",
     bb: "board",
-    params: [],
+    params: bjtParams(BJT_MODELS["2n3904"]),
     pins: [
       { id: "emitter", name: "Emitter (E)", sch: [2, 3], bb: [0, 0] },
       { id: "base", name: "Base (B)", sch: [-3, 0], bb: [1, 0] },
       { id: "collector", name: "Collector (C)", sch: [2, -3], bb: [2, 0] },
     ],
-    box: [-3, -3, 3, 3],
+    box: TO92_BOX,
     summary: "Bipolar transistor. TO-92 leads E-B-C with the flat side facing you.",
-    hint: "Design-only for now: transistor models arrive with the nonlinear device library.",
-    model: "No simulation model yet: placing one blocks DC analysis with a message.",
-    keywords: "bjt 2n3904 transistor",
+    hint: "A small base current (into B) lets a collector current about β times larger flow from C to E. As a switch, give it enough base current to saturate (VCE ≈ 0.1–0.2 V).",
+    model:
+      "Transport-form Ebers–Moll with forward Early effect (Is, βF, βR, VAF), a simplified educational fit to the published 2N3904 SPICE model, not production-grade. Not modelled: high-injection gain roll-off, leakage, ohmic resistances, breakdown, temperature, capacitances.",
+    keywords: "bjt 2n3904 transistor npn",
+  },
+  {
+    kind: "pnp",
+    name: "PNP transistor (2N3906)",
+    prefix: "Q",
+    group: "Semiconductors",
+    sim: "supported",
+    bb: "board",
+    params: bjtParams(BJT_MODELS["2n3906"]),
+    pins: [
+      { id: "emitter", name: "Emitter (E)", sch: [2, -3], bb: [0, 0] },
+      { id: "base", name: "Base (B)", sch: [-3, 0], bb: [1, 0] },
+      { id: "collector", name: "Collector (C)", sch: [2, 3], bb: [2, 0] },
+    ],
+    box: TO92_BOX,
+    summary: "PNP bipolar transistor, the mirror of the NPN. TO-92 leads E-B-C with the flat side facing you.",
+    hint: "Emitter to the positive side. Pulling the base about 0.7 V below the emitter lets current flow out of the collector.",
+    model:
+      "Transport-form Ebers–Moll with forward Early effect (Is, βF, βR, VAF), a simplified educational fit to the published 2N3906 SPICE model, not production-grade. Same omissions as the NPN model.",
+    keywords: "bjt 2n3906 transistor pnp",
   },
   {
     kind: "nmos",
@@ -429,19 +585,40 @@ export const PART_SPECS: ReadonlyArray<PartSpec> = [
     prefix: "Q",
     group: "Semiconductors",
     component: "mosfet-2n7000",
-    sim: "design-only",
+    sim: "supported",
     bb: "board",
-    params: [],
+    params: mosParams(MOS_MODELS["2n7000"]),
     pins: [
       { id: "source", name: "Source (S)", sch: [2, 3], bb: [0, 0] },
       { id: "gate", name: "Gate (G)", sch: [-3, 0], bb: [1, 0] },
       { id: "drain", name: "Drain (D)", sch: [2, -3], bb: [2, 0] },
     ],
-    box: [-3, -3, 3, 3],
+    box: TO92_BOX,
     summary: "Enhancement-mode N-channel MOSFET. TO-92 leads S-G-D.",
-    hint: "Design-only for now.",
-    model: "No simulation model yet: placing one blocks DC analysis with a message.",
-    keywords: "mosfet fet 2n7000",
+    hint: "The gate draws no DC current: its voltage alone (above the threshold) turns the channel on. Never leave the gate floating; give it a pull-down resistor.",
+    model:
+      "Level-1 square law (Shichman–Hodges: VTO, KP, λ; cutoff, triode, saturation; symmetric drain/source), an educational fit, not a manufacturer model. Not modelled: body diode, body effect, subthreshold conduction, temperature, capacitances.",
+    keywords: "mosfet fet 2n7000 nmos",
+  },
+  {
+    kind: "pmos",
+    name: "P-MOSFET (generic)",
+    prefix: "Q",
+    group: "Semiconductors",
+    sim: "supported",
+    bb: "board",
+    params: mosParams(MOS_MODELS["pmos-generic"]),
+    pins: [
+      { id: "source", name: "Source (S)", sch: [2, -3], bb: [0, 0] },
+      { id: "gate", name: "Gate (G)", sch: [-3, 0], bb: [1, 0] },
+      { id: "drain", name: "Drain (D)", sch: [2, 3], bb: [2, 0] },
+    ],
+    box: TO92_BOX,
+    summary: "Enhancement-mode P-channel MOSFET (generic small-signal). Leads drawn S-G-D.",
+    hint: "Source to the positive side; pulling the gate a few volts below the source turns it on. Real P-MOSFET pinouts differ between parts: check your datasheet before building.",
+    model:
+      "Level-1 square law (VTO < 0, KP, λ) for a generic P-channel part, not any specific transistor. Same omissions as the N-MOSFET model.",
+    keywords: "mosfet fet pmos p-channel",
   },
   {
     kind: "ne555",
