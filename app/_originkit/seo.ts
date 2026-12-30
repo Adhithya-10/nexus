@@ -21,12 +21,17 @@ export type SeoPage = {
   /** Site settings: what search results show when that isn't its description, and left out of the sitemap. */
   readonly seoDescription?: string;
   readonly sitemap?: boolean;
+  /** Left out of the published site, or behind a password of its own: never listed for search engines or AI answers. */
+  readonly hidden?: boolean;
+  readonly private?: boolean;
+  readonly sections?: ReadonlyArray<unknown>;
 };
 /** Site settings (site.json's "settings"), each optional: absent, the default. */
 export type SeoSettings = {
   readonly title?: string;
   readonly description?: string;
   readonly language?: string;
+  /** Layout direction: false keeps a right-to-left language's layout left to right; true or absent, turned round. */
   readonly rtl?: boolean;
   readonly calmMotion?: boolean;
   readonly favicon?: string;
@@ -190,10 +195,12 @@ export const siteLanguage = () => {
   return typeof html?.lang === "string" && LANGUAGE_TAG.test(html.lang) ? html.lang : "en";
 };
 
-/** Right to left: as Site settings say, else as the language is written (Arabic, Hebrew, Persian, Urdu…). */
+/**
+ * Right to left only for a language written that way (Arabic, Hebrew, Persian, Urdu…), unless Site settings' Layout
+ * direction is off (`rtl: false`); a left-to-right language is never turned round, as Framer's Reverse layout.
+ */
 export const siteDirection = (): "rtl" | undefined => {
-  const own = readSeoSite().settings?.rtl;
-  if (typeof own === "boolean") return own ? "rtl" : undefined;
+  if (readSeoSite().settings?.rtl === false) return undefined;
   return ["ar", "he", "fa", "ur", "ps", "sd", "ug", "yi", "dv", "ckb"].includes(siteLanguage().split("-")[0]!.toLowerCase()) ? "rtl" : undefined;
 };
 
@@ -207,8 +214,21 @@ export const CALM_MOTION_CSS =
 /** Whether a page is kept out of search engines: Site settings' Search engines, its own or the whole site's. */
 export const isHidden = (site: SeoSite, page: SeoPage) => site.settings?.noindex === true || page.noindex === true;
 
-/** The pages search engines are told about: every page not kept out of them. */
-export const indexedPages = (site: SeoSite) => site.pages.filter((page) => !isHidden(site, page));
+/**
+ * Whether the published site has the page (contracts' `isLivePage`): not hidden, and not empty, a page added and not
+ * designed yet. Home always is: a site needs one. The route, sitemap.xml and llms.txt all ask this.
+ */
+export const isLive = (page: Pick<SeoPage, "path" | "hidden" | "sections">) => page.hidden !== true && (page.path === "/" || (page.sections ?? []).length > 0);
+
+/** The pages the published site has. */
+export const livePages = <P extends Pick<SeoPage, "path" | "hidden" | "sections">>(site: { readonly pages: ReadonlyArray<P> }) => site.pages.filter(isLive);
+
+/** The addresses the CMS's pages keep off: every page's but an empty one's, which doesn't hold its address from them. */
+export const takenPaths = (site: { readonly pages: ReadonlyArray<Pick<SeoPage, "path" | "hidden" | "sections">> }) =>
+  site.pages.filter((page) => page.hidden === true || isLive(page)).map((page) => page.path);
+
+/** The pages search engines are told about: every live page not kept out of them and open to everyone. */
+export const indexedPages = (site: SeoSite) => livePages(site).filter((page) => !isHidden(site, page) && page.private !== true);
 
 /** The pages the sitemap lists: those, but for the ones left out of it; none with the sitemap off. */
 export const sitemapPages = (site: SeoSite) => (site.settings?.sitemap === false ? [] : indexedPages(site).filter((page) => page.sitemap !== false));

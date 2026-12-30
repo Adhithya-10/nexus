@@ -1,7 +1,9 @@
 "use client";
 
-import { type ComponentType, useEffect, useRef, useState } from "react";
+import { type ComponentType, use, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+
+import { clientDesignLoaders } from "../canvas.client.generated";
 
 // OriginKit Builder manages this file: a Canvas design's props (its Controls panel), live. The canvas route draws a
 // design with the props saved on its node in originkit-canvas.json; while a control moves, the builder posts
@@ -20,6 +22,33 @@ const readMessage = (event: MessageEvent, id: string): DesignPropsMessage | unde
   if (data === null || typeof data !== "object" || data.type !== "design-props" || data.design !== id) return undefined;
   return typeof data.props === "object" && data.props !== null && !Array.isArray(data.props) ? (data as DesignPropsMessage) : undefined;
 };
+
+// A client design's module, loaded where it's drawn (the server's render and the frame's own browser) and kept, so a
+// render after it suspended finds the same promise. Only the frame that draws a design loads its code: the route never
+// imports a client design on the server, which would put every client design's code in every frame's scripts (next dev
+// ships the client code a route's server side can reach to each page of it; 18.5 MB a frame on a board of 201 designs).
+// One that fails to load is let go, so the next render (Fast Refresh after a fix) loads it again.
+type DesignModule = { readonly default: ComponentType<Props>; readonly sections?: Readonly<Record<string, ComponentType<Props>>> };
+const designModules = new Map<string, Promise<DesignModule>>();
+const designModule = (id: string): Promise<DesignModule> => {
+  const kept = designModules.get(id);
+  if (kept !== undefined) return kept;
+  const loading: Promise<DesignModule> = clientDesignLoaders[id]!();
+  loading.catch(() => designModules.delete(id));
+  designModules.set(id, loading);
+  return loading;
+};
+
+/** A client design (app/canvas.generated.tsx's `clientDesigns`), loaded through app/canvas.client.generated.tsx. */
+export function ClientDesign({ id, initial }: { readonly id: string; readonly initial: Props }) {
+  return <LiveDesign id={id} component={use(designModule(id)).default} initial={initial} />;
+}
+
+/** A client design variation's part that varies the section `slug` (the Canvas's Try on page). */
+export function ClientPart({ id, slug }: { readonly id: string; readonly slug: string }) {
+  const Part = use(designModule(id)).sections?.[slug];
+  return Part === undefined ? null : <Part />;
+}
 
 /** A client design drawn with its saved props, then with the builder's as they change. */
 export function LiveDesign({ id, component: Design, initial }: { readonly id: string; readonly component: ComponentType<Props>; readonly initial: Props }) {

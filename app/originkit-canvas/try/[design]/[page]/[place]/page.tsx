@@ -5,8 +5,9 @@ import type { Metadata } from "next";
 import type { ComponentType } from "react";
 import { notFound } from "next/navigation";
 
-import { designLoaders } from "@/app/canvas.generated";
-import { KeepSection } from "@/app/originkit-section";
+import * as canvasModule from "@/app/canvas.generated";
+import { ClientDesign, ClientPart } from "@/app/originkit-canvas/design-props";
+import { KeepSection } from "@/app/_originkit/section";
 import { sectionLoaders } from "@/app/sections.generated";
 
 // OriginKit Builder manages this file: a page of site.json with a Canvas design tried on it (the Canvas's Try on page),
@@ -15,6 +16,12 @@ import { sectionLoaders } from "@/app/sections.generated";
 // (`take`) in its own sections' places, each of them drawn by the part of it that varies it. Nothing is written: the
 // page drawn as the site's route draws it, the design swapped in. Its wrapper is `originkit-trial`, so the builder can
 // scroll to it. An export and a publish leave it out, as they do every file under app/originkit-canvas/.
+
+// A list an older app wrote (0.2.46 and before) has no clientDesigns, every design in designLoaders: a sync can bring
+// this file to such an app, and a named import of it would fail every design (Turbopack's missing export), so it's read
+// off the module, none when absent.
+const { designLoaders } = canvasModule;
+const clientDesigns: ReadonlySet<string> = (canvasModule as { readonly clientDesigns?: ReadonlySet<string> }).clientDesigns ?? new Set();
 
 export const dynamic = "force-dynamic";
 
@@ -126,11 +133,13 @@ const Edge = ({ name }: { readonly name: string | undefined }) => (
 export default async function TryOnPage({ params }: Props) {
   const { design, page: pageId, place } = await params;
   const loadDesign = Object.hasOwn(designLoaders, design) ? designLoaders[design] : undefined;
+  // A client design is loaded in the browser by the part of it that's drawn (app/originkit-canvas/design-props.tsx).
+  const client = loadDesign === undefined && clientDesigns.has(design);
   const page = pagesOf().find((each) => each.id === pageId);
   const node = savedNode(design);
   const varied = place === "take" ? variedBy(node) : undefined;
   const entries = page === undefined ? undefined : varied === undefined ? tried(page, decodeURIComponent(place)) : page.sections;
-  if (loadDesign === undefined || entries === undefined || varied?.size === 0) notFound();
+  if ((loadDesign === undefined && !client) || entries === undefined || varied?.size === 0) notFound();
   const { class: mainClass, ...main } = mainAttributes();
   const name = typeof node?.name === "string" && node.name.trim() !== "" ? node.name : "Design";
   const seen = new Map<string, number>();
@@ -143,7 +152,7 @@ export default async function TryOnPage({ params }: Props) {
             // Scrolled to with 15% of the frame above it, so the seam with the section before it is in view.
             <div key={TRIAL} id={TRIAL} className="relative" style={{ scrollMarginTop: "15vh" }} data-section-id={TRIAL} data-section-slug={design}>
               <KeepSection id={TRIAL}>
-                <Load load={loadDesign} props={savedProps(node)} />
+                {loadDesign === undefined ? <ClientDesign id={design} initial={savedProps(node)} /> : <Load load={loadDesign} props={savedProps(node)} />}
               </KeepSection>
               {/* Where the tried design starts and ends, and its name: the builder's marks over it, never the site's. */}
               <Edge name={name} />
@@ -159,7 +168,7 @@ export default async function TryOnPage({ params }: Props) {
           return (
             <div key={entry.id} id={count === 1 ? entry.slug : `${entry.slug}-${count}`} className="relative scroll-mt-24" data-section-id={first ? TRIAL : entry.id} data-section-slug={entry.slug}>
               <KeepSection id={entry.id}>
-                <LoadPart load={loadDesign} slug={entry.slug} />
+                {loadDesign === undefined ? <ClientPart id={design} slug={entry.slug} /> : <LoadPart load={loadDesign} slug={entry.slug} />}
               </KeepSection>
               <Edge name={first ? name : undefined} />
             </div>

@@ -2,3 +2,5 @@
 import type { ComponentType } from "react";
 
 export const designLoaders: Readonly<Record<string, () => Promise<{ readonly default: ComponentType }>>> = {};
+
+export const clientDesigns: ReadonlySet<string> = new Set([]);

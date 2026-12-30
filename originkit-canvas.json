@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "revision": 4,
+  "boards": [
+    {
+      "id": "b_main",
+      "name": "Canvas",
+      "order": 0
+    }
+  ],
+  "nodes": [
+    {
+      "_tag": "Frame",
+      "id": "n_8m41pkc7i7",
+      "board": "b_main",
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800,
+      "order": 0,
+      "name": "Home · Desktop",
+      "path": "/",
+      "device": "desktop"
+    }
+  ]
+}

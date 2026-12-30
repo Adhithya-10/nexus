@@ -231,6 +231,12 @@
         }
       ],
       "description": "Write Arduino code, run verified firmware on an emulated ATmega328P with LEDs, buttons, PWM, ADC and a serial monitor, and read ESP32 and Pico pinouts."
+    },
+    {
+      "id": "8f876623-a3d3-455f-b2d6-7f63a5b5ae35",
+      "path": "/kk",
+      "title": "kk",
+      "sections": []
     }
   ]
 }
