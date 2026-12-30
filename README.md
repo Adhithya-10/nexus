@@ -1,13 +1,47 @@
 # NEXUS
 
-NEXUS is an electronics engineering workspace that runs entirely in the browser, organised around Learn, Build and Simulate. You can take interactive lessons, look up parts, draw a circuit on a breadboard or a schematic, solve it in DC, AC or transient, run sweeps and Monte Carlo analyses, lay out a two-layer board, and run Arduino Uno firmware on an emulated ATmega328P. Breadboard, schematic, simulation, PCB and export all read one circuit model. Projects are stored in your browser. There are no accounts and no server.
+Build circuits on a virtual breadboard, simulate their behaviour and explore the maths behind them. NEXUS runs in your browser and saves projects locally. No account is required.
 
-This is **NEXUS v1.0.0-beta** (see [CHANGELOG.md](CHANGELOG.md) and [the release notes](docs/RELEASE-NOTES-1.0.0-beta.md)). The status labels below match what the code does today.
+[Getting started](#running-it) · [User guide](docs/USER-GUIDE.md) · [Validation](docs/VALIDATION.md) · [Release notes](docs/RELEASE-NOTES-1.0.0-beta.md) · [Changelog](CHANGELOG.md)
 
-For a task-by-task walkthrough, see [docs/USER-GUIDE.md](docs/USER-GUIDE.md). The external numerical and Gerber checks are recorded in [docs/VALIDATION.md](docs/VALIDATION.md).
+![LED and series resistor on a virtual breadboard with a multimeter reading 1.908 V](docs/screenshots/build.png)
+
+The breadboard, schematic, simulator and PCB editor share one circuit model. In this example, the virtual multimeter reads **1.908 V** across the LED. Change the series resistor and run the circuit again to see how the reading changes.
+
+## Inside the simulator
+
+How closely does a simulated filter match the textbook prediction? For a **1 kΩ** resistor and a **1 µF** capacitor, the expected cutoff frequency is 1 / (2πRC), or **159.15 Hz**. The built-in RC low-pass example reports **159 Hz** with a phase shift of **−45°**.
+
+| Set up the AC sweep | Inspect the frequency response |
+| --- | --- |
+| [![RC filter schematic and sweep settings from 1 Hz to 100 kHz](docs/screenshots/ac.png)](docs/screenshots/ac.png) | [![Bode plot showing magnitude and phase with the cutoff at 159 Hz](docs/screenshots/response.png)](docs/screenshots/response.png) |
+
+<details>
+<summary>Explore the Ohm’s law lesson, PCB editor and Arduino emulator</summary>
+
+### Learn Ohm’s law
+
+Adjust the supply voltage and compare the current through different resistors on the same graph.
+
+![Ohm’s law lesson showing a 470 Ω resistor and a current versus voltage graph](docs/screenshots/learn.png)
+
+### Lay out a board (preview)
+
+Create a board from the LED circuit. The thin lines show which pads still need copper traces.
+
+![Unrouted LED board with power connector, resistor and LED footprints](docs/screenshots/board.png)
+
+### Run Blink (preview)
+
+Step through the bundled Arduino Uno example and watch the digital pins. To run your own firmware, compile it externally and import the Intel HEX file.
+
+![Arduino Uno emulator with Blink source, pin states and serial monitor](docs/screenshots/uno.png)
+
+</details>
 
 ## What is built
 
+Feature status for **NEXUS v1.0.0-beta**.
 **Available**
 
 - **Learn:** 10 complete interactive lessons. Each has equations with units, a lab computed from the library, a worked example, a quiz and progress tracking.
@@ -87,7 +121,7 @@ pnpm start    # serve the production build
 The engine tests use Node's built-in test runner on TypeScript files directly (NEXUS.md records Node 24). Use the glob form; Node won't accept the folder form.
 
 ```sh
-node --test 'lib/nexus/__tests__/*.test.ts'   # 548 tests, all passing at the time of writing
+node --test 'lib/nexus/__tests__/*.test.ts'   # 557 tests, all passing at the time of writing
 npx tsc --noEmit                               # type check, 0 errors expected
 ```
 
